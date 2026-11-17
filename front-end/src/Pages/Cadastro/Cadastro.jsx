@@ -1,24 +1,25 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import usuarioService from "../../services/usuarioService";
 import { forcaSenha, corForcaSenha } from "../../utils/validarSenha";
 import { validarEmail } from "../../utils/validarEmail";
-import "./Cadastro.css";
+import AuthLayout from "../Componentes/AuthLayout";
+import CampoSenha from "../Componentes/CampoSenha";
 
 function Cadastro() {
     const navigate = useNavigate();
+    const temporizador = useRef(null);
 
     const [nome, setNome] = useState("");
     const [email, setEmail] = useState("");
     const [senha, setSenha] = useState("");
     const [confirmarSenha, setConfirmarSenha] = useState("");
 
-    const [mostrarSenha, setMostrarSenha] = useState(false);
-
     const [erro, setErro] = useState("");
     const [sucesso, setSucesso] = useState("");
     const [carregando, setCarregando] = useState(false);
+
+    useEffect(() => () => clearTimeout(temporizador.current), []);
 
     async function handleSubmit(e) {
         e.preventDefault();
@@ -26,7 +27,7 @@ function Cadastro() {
         setErro("");
         setSucesso("");
 
-        if (!nome || !email || !senha || !confirmarSenha) {
+        if (!nome.trim() || !email || !senha || !confirmarSenha) {
             setErro("Preencha todos os campos.");
             return;
         }
@@ -50,7 +51,7 @@ function Cadastro() {
 
         try {
             await usuarioService.cadastrar({
-                nome,
+                nome: nome.trim(),
                 email,
                 senhaCriptografada: senha
             });
@@ -62,10 +63,10 @@ function Cadastro() {
             setSenha("");
             setConfirmarSenha("");
 
-            setTimeout(() => {
+            temporizador.current = setTimeout(() => {
                 navigate("/login");
             }, 1500);
-        } catch (err) {
+        } catch {
             setErro("Erro ao cadastrar. E-mail já cadastrado ou dados inválidos.");
         } finally {
             setCarregando(false);
@@ -73,100 +74,76 @@ function Cadastro() {
     }
 
     return (
-        <div className="container-cadastro">
-            <h1>Novo Cadastro</h1>
-
-            <form onSubmit={handleSubmit}>
-                <div className="form-group">
-                    <label>Nome</label>
+        <AuthLayout titulo="Novo cadastro" subtitulo="Crie sua conta para organizar suas finanças" largo>
+            <form className="auth-form" onSubmit={handleSubmit} noValidate>
+                <div className="auth-grupo">
+                    <label htmlFor="cadastro-nome">Nome</label>
                     <input
+                        id="cadastro-nome"
+                        className="campo"
                         type="text"
                         placeholder="Digite seu nome"
+                        autoComplete="name"
                         value={nome}
+                        disabled={carregando}
                         onChange={(e) => setNome(e.target.value)}
                     />
                 </div>
 
-                <div className="form-group">
-                    <label>E-mail</label>
+                <div className="auth-grupo">
+                    <label htmlFor="cadastro-email">E-mail</label>
                     <input
+                        id="cadastro-email"
+                        className="campo"
                         type="email"
                         placeholder="Digite seu e-mail"
+                        autoComplete="email"
                         value={email}
+                        disabled={carregando}
                         onChange={(e) => setEmail(e.target.value)}
                     />
                 </div>
 
-                <div className="form-group">
-                    <label>Senha</label>
-                    <div className="campo-senha-wrapper-cadastro">
-                        <input
-                            type={mostrarSenha ? "text" : "password"}
-                            placeholder="Digite sua senha"
-                            value={senha}
-                            onChange={(e) => setSenha(e.target.value)}
-                        />
-
-                        <button
-                            type="button"
-                            className={`botao-mostrar-senha-cadastro ${mostrarSenha ? "ativo" : ""}`}
-                            onClick={() => setMostrarSenha(!mostrarSenha)}
-                        >
-                            {mostrarSenha ? <FaEyeSlash /> : <FaEye />}
-                        </button>
-                    </div>
+                <div className="auth-grupo">
+                    <label htmlFor="cadastro-senha">Senha</label>
+                    <CampoSenha
+                        id="cadastro-senha"
+                        placeholder="Digite sua senha"
+                        autoComplete="new-password"
+                        valor={senha}
+                        desabilitado={carregando}
+                        onChange={setSenha}
+                    />
+                    <p className="forca-senha" style={{ color: corForcaSenha(senha) }}>
+                        Força da senha: {senha ? forcaSenha(senha) : "---"}
+                    </p>
                 </div>
 
-                <div
-                    className="forca-senha"
-                    style={{
-                        color: corForcaSenha(senha)
-                    }}
-                >
-                    Força da senha: {senha ? forcaSenha(senha) : "---"}
+                <div className="auth-grupo">
+                    <label htmlFor="cadastro-confirmar">Confirmar senha</label>
+                    <CampoSenha
+                        id="cadastro-confirmar"
+                        placeholder="Confirme sua senha"
+                        autoComplete="new-password"
+                        valor={confirmarSenha}
+                        desabilitado={carregando}
+                        onChange={setConfirmarSenha}
+                    />
                 </div>
 
-                <div className="form-group">
-                    <label>Confirmar Senha</label>
-                    <div className="campo-senha-wrapper-cadastro">
-                        <input
-                            type={mostrarSenha ? "text" : "password"}
-                            placeholder="Confirme sua senha"
-                            value={confirmarSenha}
-                            onChange={(e) => setConfirmarSenha(e.target.value)}
-                        />
+                {erro && <p className="auth-alerta auth-alerta-erro" role="alert">{erro}</p>}
+                {sucesso && <p className="auth-alerta auth-alerta-sucesso" role="status">{sucesso}</p>}
 
-                        <button
-                            type="button"
-                            className={`botao-mostrar-senha-cadastro ${mostrarSenha ? "ativo" : ""}`}
-                            onClick={() => setMostrarSenha(!mostrarSenha)}
-                        >
-                            {mostrarSenha ? <FaEyeSlash /> : <FaEye />}
-                        </button>
-                    </div>
-                </div>
-
-                {erro && <p className="erro">{erro}</p>}
-                {sucesso && <p className="sucesso">{sucesso}</p>}
-
-                <button type="submit" disabled={carregando}>
+                <button type="submit" className="btn btn-primario auth-botao" disabled={carregando}>
                     {carregando ? "Cadastrando..." : "Cadastrar"}
                 </button>
             </form>
 
-            <p style={{ marginTop: "20px" }}>
+            <p className="auth-rodape">
                 Já possui uma conta?{" "}
-                <a
-                    href="#"
-                    onClick={(e) => {
-                        e.preventDefault();
-                        navigate("/login");
-                    }}
-                >
-                    Fazer Login
-                </a>
+                <Link to="/login" className="auth-link">Fazer login</Link>
             </p>
-        </div>
+        </AuthLayout>
     );
 }
 

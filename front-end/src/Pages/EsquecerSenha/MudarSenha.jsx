@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
-import "./MudarSenha.css";
-import { redefinirSenha } from "../../services/AuthService";
+import { redefinirSenha } from "../../services/authService";
+import AuthLayout from "../Componentes/AuthLayout";
+import CampoSenha from "../Componentes/CampoSenha";
 
 function MudarSenha() {
     const [searchParams] = useSearchParams();
-    const token = searchParams.get("token"); 
+    const token = searchParams.get("token");
     const navigate = useNavigate();
+    const temporizador = useRef(null);
 
     const [novaSenha, setNovaSenha] = useState("");
     const [confirmarSenha, setConfirmarSenha] = useState("");
@@ -14,6 +16,8 @@ function MudarSenha() {
     const [erro, setErro] = useState("");
     const [sucesso, setSucesso] = useState(false);
     const [carregando, setCarregando] = useState(false);
+
+    useEffect(() => () => clearTimeout(temporizador.current), []);
 
     function handleSubmit(e) {
         e.preventDefault();
@@ -44,13 +48,13 @@ function MudarSenha() {
         redefinirSenha(token, novaSenha)
             .then(() => {
                 setSucesso(true);
-                setTimeout(() => {
+                temporizador.current = setTimeout(() => {
                     navigate("/login");
                 }, 3000);
             })
             .catch((err) => {
                 setErro(
-                    err.response?.data?.mensagem || 
+                    err.response?.data?.mensagem ||
                     "Falha ao redefinir a senha. O token pode ter expirado."
                 );
             })
@@ -60,60 +64,56 @@ function MudarSenha() {
     }
 
     return (
-        <div className="container-recuperar-senha">
-            <h1>Redefinir Senha</h1>
-            <h2>Digite e confirme a sua nova senha</h2>
-
+        <AuthLayout titulo="Redefinir senha" subtitulo="Digite e confirme a sua nova senha">
             {sucesso ? (
-                <div>
-                    <p className="mensagem-neutra">
+                <>
+                    <p className="auth-alerta auth-alerta-info" role="status">
                         Senha alterada com sucesso! Você será redirecionado para a tela de login...
                     </p>
-                    <p style={{ marginTop: "25px" }}>
-                        <Link to="/login">Ir para o login agora</Link>
+
+                    <p className="auth-rodape">
+                        <Link to="/login" className="auth-link">Ir para o login agora</Link>
                     </p>
-                </div>
+                </>
             ) : (
-                <form onSubmit={handleSubmit}>
-                    <div className="form-group-recuperar-senha">
-                        <label>Nova Senha</label>
-                        <input
-                            type="password"
+                <form className="auth-form" onSubmit={handleSubmit} noValidate>
+                    <div className="auth-grupo">
+                        <label htmlFor="mudar-nova">Nova senha</label>
+                        <CampoSenha
+                            id="mudar-nova"
                             placeholder="Digite sua nova senha"
-                            value={novaSenha}
-                            disabled={carregando}
-                            onChange={(e) => setNovaSenha(e.target.value)}
+                            autoComplete="new-password"
+                            valor={novaSenha}
+                            desabilitado={carregando}
+                            onChange={setNovaSenha}
                         />
                     </div>
 
-                    <div className="form-group-recuperar-senha">
-                        <label>Confirmar Nova Senha</label>
-                        <input
-                            type="password"
+                    <div className="auth-grupo">
+                        <label htmlFor="mudar-confirmar">Confirmar nova senha</label>
+                        <CampoSenha
+                            id="mudar-confirmar"
                             placeholder="Confirme a nova senha"
-                            value={confirmarSenha}
-                            disabled={carregando}
-                            onChange={(e) => setConfirmarSenha(e.target.value)}
+                            autoComplete="new-password"
+                            valor={confirmarSenha}
+                            desabilitado={carregando}
+                            onChange={setConfirmarSenha}
                         />
                     </div>
 
-                    {erro && (
-                        <p className="erro-recuperar-senha">
-                            {erro}
-                        </p>
-                    )}
+                    {erro && <p className="auth-alerta auth-alerta-erro" role="alert">{erro}</p>}
 
-                    <button type="submit" disabled={carregando}>
-                        {carregando ? "Salvando..." : "Redefinir Senha"}
+                    <button type="submit" className="btn btn-primario auth-botao" disabled={carregando}>
+                        {carregando ? "Salvando..." : "Redefinir senha"}
                     </button>
 
-                    <p>
+                    <p className="auth-rodape">
                         Lembrou sua senha?{" "}
-                        <Link to="/login">Fazer login</Link>
+                        <Link to="/login" className="auth-link">Fazer login</Link>
                     </p>
                 </form>
             )}
-        </div>
+        </AuthLayout>
     );
 }
 

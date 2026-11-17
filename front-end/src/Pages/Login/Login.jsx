@@ -1,11 +1,13 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import authService from "../../services/authService";
 import { validarEmail } from "../../utils/validarEmail";
-import "./Login.css";
+import AuthLayout from "../Componentes/AuthLayout";
+import CampoSenha from "../Componentes/CampoSenha";
 
 function Login() {
     const navigate = useNavigate();
+    const temporizador = useRef(null);
 
     const [email, setEmail] = useState("");
     const [senha, setSenha] = useState("");
@@ -13,6 +15,8 @@ function Login() {
     const [erro, setErro] = useState("");
     const [sucesso, setSucesso] = useState("");
     const [carregando, setCarregando] = useState(false);
+
+    useEffect(() => () => clearTimeout(temporizador.current), []);
 
     async function handleSubmit(e) {
         e.preventDefault();
@@ -38,7 +42,7 @@ function Login() {
             if (usuario) {
                 setSucesso("Login realizado com sucesso!");
 
-                setTimeout(() => {
+                temporizador.current = setTimeout(() => {
                     navigate("/dashboard");
                 }, 1000);
             } else {
@@ -52,64 +56,51 @@ function Login() {
     }
 
     return (
-        <div className="container-login">
-            <h1>FinDesk</h1>
-            <h2>Login</h2>
-
-            <form onSubmit={handleSubmit}>
-                <div>
-                    <label>E-mail</label>
+        <AuthLayout titulo="Login" subtitulo="Acesse sua conta para continuar">
+            <form className="auth-form" onSubmit={handleSubmit} noValidate>
+                <div className="auth-grupo">
+                    <label htmlFor="login-email">E-mail</label>
                     <input
+                        id="login-email"
+                        className="campo"
                         type="email"
                         placeholder="Digite seu e-mail"
+                        autoComplete="email"
                         value={email}
+                        disabled={carregando}
                         onChange={(e) => setEmail(e.target.value)}
                     />
                 </div>
 
-                <div>
-                    <label>Senha</label>
-                    <input
-                        type="password"
+                <div className="auth-grupo">
+                    <label htmlFor="login-senha">Senha</label>
+                    <CampoSenha
+                        id="login-senha"
                         placeholder="Digite sua senha"
-                        value={senha}
-                        onChange={(e) => setSenha(e.target.value)}
+                        autoComplete="current-password"
+                        valor={senha}
+                        desabilitado={carregando}
+                        onChange={setSenha}
                     />
                 </div>
 
-                {erro && <p className="erro">{erro}</p>}
-                {sucesso && <p className="sucesso">{sucesso}</p>}
+                <Link to="/recuperar-senha" className="auth-link auth-link-direita">
+                    Esqueci minha senha
+                </Link>
 
-                <button type="submit" disabled={carregando}>
+                {erro && <p className="auth-alerta auth-alerta-erro" role="alert">{erro}</p>}
+                {sucesso && <p className="auth-alerta auth-alerta-sucesso" role="status">{sucesso}</p>}
+
+                <button type="submit" className="btn btn-primario auth-botao" disabled={carregando}>
                     {carregando ? "Entrando..." : "Entrar"}
                 </button>
             </form>
 
-            <p>
-                <a
-                    href="#"
-                    onClick={(e) => {
-                        e.preventDefault();
-                        navigate("/recuperar-senha");
-                    }}
-                >
-                    Esqueci minha senha
-                </a>
-            </p>
-
-            <p>
+            <p className="auth-rodape">
                 Não possui uma conta?{" "}
-                <a
-                    href="#"
-                    onClick={(e) => {
-                        e.preventDefault();
-                        navigate("/cadastro");
-                    }}
-                >
-                    Cadastre-se
-                </a>
+                <Link to="/cadastro" className="auth-link">Cadastre-se</Link>
             </p>
-        </div>
+        </AuthLayout>
     );
 }
 

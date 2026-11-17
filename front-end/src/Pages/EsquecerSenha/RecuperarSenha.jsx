@@ -1,12 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import "./RecuperarSenha.css";
-
-import { validarEmail } from "../../utils/ValidarEmail";
+import { validarEmail } from "../../utils/validarEmail";
 import { solicitarRecuperacaoSenha } from "../../services/authService";
+import AuthLayout from "../Componentes/AuthLayout";
 
 function RecuperarSenha() {
-
     const [email, setEmail] = useState("");
 
     const [erro, setErro] = useState("");
@@ -14,7 +12,6 @@ function RecuperarSenha() {
     const [carregando, setCarregando] = useState(false);
 
     function handleSubmit(e) {
-
         e.preventDefault();
 
         setErro("");
@@ -33,8 +30,10 @@ function RecuperarSenha() {
 
         solicitarRecuperacaoSenha(email)
             .then(() => {
-               
                 setEnviado(true);
+            })
+            .catch(() => {
+                setErro("Não foi possível enviar o link agora. Tente novamente em instantes.");
             })
             .finally(() => {
                 setCarregando(false);
@@ -42,65 +41,50 @@ function RecuperarSenha() {
     }
 
     return (
-        <div className="container-recuperar-senha">
-
-            <h1>Recuperar Senha</h1>
-            <h2>Informe seu e-mail para receber o link de redefinição</h2>
-
+        <AuthLayout
+            titulo="Recuperar senha"
+            subtitulo="Informe seu e-mail para receber o link de redefinição"
+        >
             {enviado ? (
-
-                <div>
-                    <p className="mensagem-neutra">
-                        Se este e-mail estiver cadastrado em nosso sistema,
-                        você receberá em instantes um link com instruções
-                        para redefinir sua senha.
+                <>
+                    <p className="auth-alerta auth-alerta-info" role="status">
+                        Se este e-mail estiver cadastrado em nosso sistema, você receberá em
+                        instantes um link com instruções para redefinir sua senha.
                     </p>
 
-                    <p style={{ marginTop: "25px" }}>
-                        <Link to="/login">Voltar para o login</Link>
+                    <p className="auth-rodape">
+                        <Link to="/login" className="auth-link">Voltar para o login</Link>
                     </p>
-                </div>
-
+                </>
             ) : (
-
-                <form onSubmit={handleSubmit}>
-
-                    <div className="form-group-recuperar-senha">
-                        <label>E-mail</label>
-
+                <form className="auth-form" onSubmit={handleSubmit} noValidate>
+                    <div className="auth-grupo">
+                        <label htmlFor="recuperar-email">E-mail</label>
                         <input
+                            id="recuperar-email"
+                            className="campo"
                             type="email"
                             placeholder="Digite seu e-mail cadastrado"
+                            autoComplete="email"
                             value={email}
                             disabled={carregando}
                             onChange={(e) => setEmail(e.target.value)}
                         />
                     </div>
 
-                    {erro && (
-                        <p className="erro-recuperar-senha">
-                            {erro}
-                        </p>
-                    )}
+                    {erro && <p className="auth-alerta auth-alerta-erro" role="alert">{erro}</p>}
 
-                    <button
-                        type="submit"
-                        disabled={carregando}
-                    >
-                        {carregando
-                            ? "Enviando..."
-                            : "Enviar link de recuperação"}
+                    <button type="submit" className="btn btn-primario auth-botao" disabled={carregando}>
+                        {carregando ? "Enviando..." : "Enviar link de recuperação"}
                     </button>
 
-                    <p>
+                    <p className="auth-rodape">
                         Lembrou sua senha?{" "}
-                        <Link to="/login">Fazer login</Link>
+                        <Link to="/login" className="auth-link">Fazer login</Link>
                     </p>
-
                 </form>
             )}
-
-        </div>
+        </AuthLayout>
     );
 }
 
