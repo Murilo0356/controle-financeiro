@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import LayoutApp from "../Componentes/LayoutApp";
 import Carregando from "../Componentes/Carregando";
 import CampoSenha from "../Componentes/CampoSenha";
-import { forcaSenha, corForcaSenha } from "../../utils/validarSenha";
+import { forcaSenha, corForcaSenha } from "../../utils/ValidarSenha";
 import { buscarUsuarioLogado } from "../../services/dashboardService";
 import { alterarSenha } from "../../services/authService";
 

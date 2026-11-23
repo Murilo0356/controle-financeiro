@@ -6,7 +6,7 @@ import LayoutApp from "../Componentes/LayoutApp";
 import Carregando from "../Componentes/Carregando";
 import Modal from "../Componentes/Modal";
 import ItemLancamento from "../Componentes/ItemLancamento";
-import { dataLocalISO, extrairLista } from "../Componentes/formatadores";
+import { dataLocalISO, extrairLista } from "../../utils/formatadores";
 
 import { buscarUsuarioLogado } from "../../services/dashboardService";
 import lancamentoService from "../../services/transacaoService";

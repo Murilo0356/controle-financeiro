@@ -79,7 +79,11 @@ async alterarSenha(idUsuario, senhaAtual, novaSenha) {
   tratarErro(error) {
     if (error.response) {
       const status = error.response.status;
-      const mensagemApi = error.response.data?.mensagem || error.response.data?.message;
+      const dados = error.response.data;
+      const mensagemApi =
+        (typeof dados === "string" && dados.trim()) ||
+        dados?.mensagem ||
+        dados?.message;
 
       if (mensagemApi) {
         return new Error(mensagemApi);

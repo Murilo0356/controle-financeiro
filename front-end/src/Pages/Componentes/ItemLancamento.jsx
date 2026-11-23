@@ -1,5 +1,5 @@
 import { FaArrowTrendUp, FaArrowTrendDown, FaTrash } from "react-icons/fa6";
-import { formatarMoeda, formatarData } from "./formatadores";
+import { formatarMoeda, formatarData } from "../../utils/formatadores";
 
 function ItemLancamento({ lancamento, comAno = false, onExcluir }) {
     const tipo = String(lancamento.tipo || lancamento.type || "").toUpperCase();

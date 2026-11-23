@@ -4,7 +4,7 @@ import { FaPlus, FaTrash, FaWallet } from "react-icons/fa6";
 import LayoutApp from "../Componentes/LayoutApp";
 import Carregando from "../Componentes/Carregando";
 import Modal from "../Componentes/Modal";
-import { formatarMoeda } from "../Componentes/formatadores";
+import { formatarMoeda } from "../../utils/formatadores";
 import carteiraService from "../../services/carteiraService";
 
 function Carteira() {

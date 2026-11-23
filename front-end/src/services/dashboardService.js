@@ -1,6 +1,10 @@
 import usuarioService from "./UsuarioService";
 import transacaoService from "./transacaoService";
+import carteiraService from "./carteiraService";
 import authService from "./authService";
+import { converterParaData } from "../utils/formatadores";
+
+const MESES_NO_GRAFICO = 6;
 
 export function buscarUsuarioLogado() {
     const usuario = localStorage.getItem("usuarioLogado");
@@ -11,6 +15,20 @@ export function fazerLogout() {
     authService.fazerLogout();
 }
 
+function ehReceita(transacao) {
+    return String(transacao.tipo).toUpperCase() === "RECEITA";
+}
+
+function somar(transacoes) {
+    return transacoes.reduce((total, t) => total + Number(t.valor), 0);
+}
+
+function rotuloDoMes(data) {
+    const mes = data.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
+    const ano = String(data.getFullYear()).slice(-2);
+    return `${mes}/${ano}`;
+}
+
 export async function buscarDadosDashboard() {
     const usuarioLocal = buscarUsuarioLogado();
 
@@ -18,42 +36,61 @@ export async function buscarDadosDashboard() {
         throw new Error("Usuário não autenticado.");
     }
 
-    const [usuarioData, todasTransacoes] = await Promise.all([
+    const [usuarioData, todasTransacoes, carteiras] = await Promise.all([
         usuarioService.buscarPorId(usuarioLocal.id),
-        transacaoService.listarTodos()
+        transacaoService.listarTodos(),
+        carteiraService.listarTodos().catch(() => null)
     ]);
 
-    const transacoes = todasTransacoes || [];
+    const transacoes = (todasTransacoes || []).map((t) => ({
+        ...t,
+        dataLocal: converterParaData(t.data)
+    }));
 
-    const totalReceitas = transacoes
-        .filter((t) => t.tipo === "RECEITA" || t.tipo === "receita")
-        .reduce((acc, t) => acc + Number(t.valor), 0);
+    const hoje = new Date();
+    const doMesAtual = transacoes.filter(
+        (t) =>
+            t.dataLocal.getFullYear() === hoje.getFullYear() &&
+            t.dataLocal.getMonth() === hoje.getMonth()
+    );
 
-    const totalDespesas = transacoes
-        .filter((t) => t.tipo === "DESPESA" || t.tipo === "despesa")
-        .reduce((acc, t) => acc + Number(t.valor), 0);
+    const totalReceitas = somar(doMesAtual.filter(ehReceita));
+    const totalDespesas = somar(doMesAtual.filter((t) => !ehReceita(t)));
 
-    const saldoAtual = totalReceitas - totalDespesas;
+    const saldoAtual = carteiras
+        ? carteiras.reduce((total, c) => total + Number(c.saldo || 0), 0)
+        : somar(transacoes.filter(ehReceita)) - somar(transacoes.filter((t) => !ehReceita(t)));
 
     const lancamentosRecentes = [...transacoes]
-        .sort((a, b) => new Date(b.data) - new Date(a.data))
+        .sort((a, b) => b.dataLocal - a.dataLocal || b.id - a.id)
         .slice(0, 5);
 
-    const graficoMap = {};
-    transacoes.forEach((t) => {
-        const dataObj = new Date(t.data);
-        const mesChave = dataObj.toLocaleDateString("pt-BR", { month: "short" });
+    const graficoMap = new Map();
 
-        if (!graficoMap[mesChave]) {
-            graficoMap[mesChave] = { mes: mesChave, receitas: 0, despesas: 0 };
+    transacoes.forEach((t) => {
+        const chave = t.dataLocal.getFullYear() * 12 + t.dataLocal.getMonth();
+
+        if (!graficoMap.has(chave)) {
+            graficoMap.set(chave, {
+                chave,
+                mes: rotuloDoMes(t.dataLocal),
+                receitas: 0,
+                despesas: 0
+            });
         }
 
-        if (t.tipo === "RECEITA" || t.tipo === "receita") {
-            graficoMap[mesChave].receitas += Number(t.valor);
+        const mes = graficoMap.get(chave);
+
+        if (ehReceita(t)) {
+            mes.receitas += Number(t.valor);
         } else {
-            graficoMap[mesChave].despesas += Number(t.valor);
+            mes.despesas += Number(t.valor);
         }
     });
+
+    const grafico = [...graficoMap.values()]
+        .sort((a, b) => a.chave - b.chave)
+        .slice(-MESES_NO_GRAFICO);
 
     return {
         usuario: usuarioData || usuarioLocal,
@@ -62,7 +99,7 @@ export async function buscarDadosDashboard() {
             totalReceitas,
             totalDespesas
         },
-        grafico: Object.values(graficoMap),
+        grafico,
         lancamentos: lancamentosRecentes
     };
 }

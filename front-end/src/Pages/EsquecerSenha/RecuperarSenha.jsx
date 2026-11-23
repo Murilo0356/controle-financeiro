@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { validarEmail } from "../../utils/validarEmail";
+import { validarEmail } from "../../utils/ValidarEmail";
 import { solicitarRecuperacaoSenha } from "../../services/authService";
 import AuthLayout from "../Componentes/AuthLayout";
 

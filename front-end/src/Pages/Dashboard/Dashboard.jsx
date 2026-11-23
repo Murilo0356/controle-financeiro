@@ -15,7 +15,7 @@ import { FaWallet, FaArrowTrendUp, FaArrowTrendDown } from "react-icons/fa6";
 import LayoutApp from "../Componentes/LayoutApp";
 import Carregando from "../Componentes/Carregando";
 import ItemLancamento from "../Componentes/ItemLancamento";
-import { formatarMoeda } from "../Componentes/formatadores";
+import { formatarMoeda } from "../../utils/formatadores";
 import { buscarDadosDashboard, buscarUsuarioLogado } from "../../services/dashboardService";
 import "./Dashboard.css";
 
@@ -92,7 +92,7 @@ function Dashboard() {
                         <span className="dash-card-icone dash-icone-receita">
                             <FaArrowTrendUp />
                         </span>
-                        <span className="dash-card-rotulo">Receitas</span>
+                        <span className="dash-card-rotulo">Receitas do mês</span>
                     </div>
                     <strong className="dash-card-valor">{formatarMoeda(resumo.totalReceitas)}</strong>
                 </article>
@@ -102,7 +102,7 @@ function Dashboard() {
                         <span className="dash-card-icone dash-icone-despesa">
                             <FaArrowTrendDown />
                         </span>
-                        <span className="dash-card-rotulo">Despesas</span>
+                        <span className="dash-card-rotulo">Despesas do mês</span>
                     </div>
                     <strong className="dash-card-valor">{formatarMoeda(resumo.totalDespesas)}</strong>
                 </article>
