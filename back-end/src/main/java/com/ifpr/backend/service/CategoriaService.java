@@ -2,66 +2,84 @@ package com.ifpr.backend.service;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.ifpr.backend.dto.CategoriaRequest;
+import com.ifpr.backend.dto.CategoriaResponse;
+import com.ifpr.backend.exception.ApiException;
 import com.ifpr.backend.model.Categoria;
 import com.ifpr.backend.model.Usuario;
 import com.ifpr.backend.repository.CategoriaRepository;
-import com.ifpr.backend.repository.UsuarioRepository;
+import com.ifpr.backend.repository.TransacaoRepository;
+import com.ifpr.backend.security.UsuarioLogado;
 
 @Service
 public class CategoriaService {
 
-    @Autowired
-    private CategoriaRepository categoriaRepository;
+    private final CategoriaRepository categoriaRepository;
+    private final TransacaoRepository transacaoRepository;
+    private final UsuarioLogado usuarioLogado;
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
-
-    public List<Categoria> listarTodos() {
-        return categoriaRepository.findAll();
+    public CategoriaService(
+            CategoriaRepository categoriaRepository,
+            TransacaoRepository transacaoRepository,
+            UsuarioLogado usuarioLogado) {
+        this.categoriaRepository = categoriaRepository;
+        this.transacaoRepository = transacaoRepository;
+        this.usuarioLogado = usuarioLogado;
     }
 
-    public Categoria buscarPorId(Long id) {
-        return categoriaRepository.findById(id).orElse(null);
+    @Transactional(readOnly = true)
+    public List<CategoriaResponse> listar() {
+        return categoriaRepository.findByUsuarioOrderByNomeAsc(usuarioLogado.obter()).stream()
+                .map(CategoriaResponse::de)
+                .toList();
     }
 
-    public Categoria cadastrar(Categoria categoria) {
-        if (categoria.getUsuario() == null || categoria.getUsuario().getId() == null) {
-            Usuario usuarioPadrao = usuarioRepository.findAll().stream().findFirst().orElse(null);
-            categoria.setUsuario(usuarioPadrao);
-        }
-        return categoriaRepository.save(categoria);
+    @Transactional(readOnly = true)
+    public CategoriaResponse buscar(Long id) {
+        return CategoriaResponse.de(obterDoUsuario(id));
     }
 
-    public Categoria atualizar(Long id, Categoria categoriaAtualizada) {
-        Categoria categoria = buscarPorId(id);
+    @Transactional
+    public CategoriaResponse cadastrar(CategoriaRequest request) {
+        Categoria categoria = new Categoria();
+        categoria.setUsuario(usuarioLogado.carregar());
+        preencher(categoria, request);
 
-        if (categoria == null) {
-            return null;
-        }
-
-        categoria.setNome(categoriaAtualizada.getNome());
-        categoria.setTipo(categoriaAtualizada.getTipo());
-        categoria.setCor(categoriaAtualizada.getCor());
-        categoria.setIcone(categoriaAtualizada.getIcone());
-        
-        if (categoriaAtualizada.getUsuario() != null) {
-            categoria.setUsuario(categoriaAtualizada.getUsuario());
-        }
-
-        return categoriaRepository.save(categoria);
+        return CategoriaResponse.de(categoriaRepository.save(categoria));
     }
 
-    public boolean excluir(Long id) {
-        Categoria categoria = buscarPorId(id);
+    @Transactional
+    public CategoriaResponse atualizar(Long id, CategoriaRequest request) {
+        Categoria categoria = obterDoUsuario(id);
+        preencher(categoria, request);
 
-        if (categoria == null) {
-            return false;
-        }
+        return CategoriaResponse.de(categoriaRepository.save(categoria));
+    }
 
+    @Transactional
+    public void excluir(Long id) {
+        Categoria categoria = obterDoUsuario(id);
+
+        transacaoRepository.desvincularCategoria(categoria);
         categoriaRepository.delete(categoria);
-        return true;
+    }
+
+    private void preencher(Categoria categoria, CategoriaRequest request) {
+        categoria.setNome(request.nome().trim());
+        categoria.setTipo(request.tipo());
+        categoria.setCor(request.cor());
+        categoria.setIcone(request.icone());
+    }
+
+    private Categoria obterDoUsuario(Long id) {
+        Usuario usuario = usuarioLogado.obter();
+
+        return categoriaRepository.findById(id)
+                .filter(categoria -> categoria.getUsuario().getId().equals(usuario.getId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Categoria não encontrada."));
     }
 }

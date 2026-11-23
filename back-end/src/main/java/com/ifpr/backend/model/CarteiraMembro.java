@@ -14,10 +14,16 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 
 @Entity
-@Data
+@Getter
+@Setter
+@ToString(exclude = {"carteira", "usuario"})
+@EqualsAndHashCode(exclude = {"carteira", "usuario"})
 @Table(
     uniqueConstraints = @UniqueConstraint(columnNames = {"carteira_id", "usuario_id"})
 )

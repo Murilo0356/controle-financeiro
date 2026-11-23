@@ -1,13 +1,18 @@
 package com.ifpr.backend.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ifpr.backend.dto.IdRef;
+import com.ifpr.backend.dto.TransacaoRequest;
+import com.ifpr.backend.dto.TransacaoResponse;
 import com.ifpr.backend.enums.TipoTransacao;
+import com.ifpr.backend.exception.ApiException;
 import com.ifpr.backend.model.Carteira;
 import com.ifpr.backend.model.Categoria;
 import com.ifpr.backend.model.Transacao;
@@ -15,131 +20,196 @@ import com.ifpr.backend.model.Usuario;
 import com.ifpr.backend.repository.CarteiraRepository;
 import com.ifpr.backend.repository.CategoriaRepository;
 import com.ifpr.backend.repository.TransacaoRepository;
-import com.ifpr.backend.repository.UsuarioRepository;
+import com.ifpr.backend.security.UsuarioLogado;
 
 @Service
 public class TransacaoService {
 
-    @Autowired
-    private TransacaoRepository transacaoRepository;
+    private final TransacaoRepository transacaoRepository;
+    private final CarteiraRepository carteiraRepository;
+    private final CategoriaRepository categoriaRepository;
+    private final AcessoCarteira acesso;
+    private final UsuarioLogado usuarioLogado;
 
-    @Autowired
-    private CarteiraRepository carteiraRepository;
-
-    @Autowired
-    private CategoriaRepository categoriaRepository;
-
-    @Autowired
-    private UsuarioRepository usuarioRepository;
-
-    public List<Transacao> listarTodos() {
-        return transacaoRepository.findAll();
+    public TransacaoService(
+            TransacaoRepository transacaoRepository,
+            CarteiraRepository carteiraRepository,
+            CategoriaRepository categoriaRepository,
+            AcessoCarteira acesso,
+            UsuarioLogado usuarioLogado) {
+        this.transacaoRepository = transacaoRepository;
+        this.carteiraRepository = carteiraRepository;
+        this.categoriaRepository = categoriaRepository;
+        this.acesso = acesso;
+        this.usuarioLogado = usuarioLogado;
     }
 
-    public Transacao buscarPorId(Long id) {
-        return transacaoRepository.findById(id).orElse(null);
+    @Transactional(readOnly = true)
+    public List<TransacaoResponse> listar() {
+        List<Carteira> carteiras = carteiraRepository.findAcessiveis(usuarioLogado.obter());
+
+        if (carteiras.isEmpty()) {
+            return List.of();
+        }
+
+        return transacaoRepository.findByCarteiraInOrderByDataDescIdDesc(carteiras).stream()
+                .map(TransacaoResponse::de)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TransacaoResponse buscar(Long id) {
+        Transacao transacao = obter(id);
+        acesso.carregar(transacao.getCarteira().getId(), usuarioLogado.obter(), false, false);
+
+        return TransacaoResponse.de(transacao);
     }
 
     @Transactional
-    public Transacao cadastrar(Transacao transacao) {
-        if (transacao.getCarteira() == null || transacao.getCarteira().getId() == null) {
-            Carteira carteiraPadrao = carteiraRepository.findAll().stream().findFirst().orElseThrow(
-                () -> new RuntimeException("Nenhuma carteira cadastrada")
-            );
-            transacao.setCarteira(carteiraPadrao);
-        } else {
-            Carteira carteiraPersistida = carteiraRepository.findById(transacao.getCarteira().getId()).orElseThrow(
-                () -> new RuntimeException("Carteira não encontrada")
-            );
-            transacao.setCarteira(carteiraPersistida);
+    public TransacaoResponse cadastrar(TransacaoRequest request) {
+        Usuario usuario = usuarioLogado.obter();
+
+        if (request.tipo() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Tipo obrigatório");
+        }
+        if (request.valor() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Valor obrigatório");
+        }
+        if (request.data() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Data obrigatória");
         }
 
-        if (transacao.getCategoria() != null && transacao.getCategoria().getId() != null) {
-            Categoria categoriaPersistida = categoriaRepository.findById(transacao.getCategoria().getId()).orElse(null);
-            transacao.setCategoria(categoriaPersistida);
-        }
+        Carteira carteira = resolverCarteiraDeCadastro(request, usuario);
+        Categoria categoria = resolverCategoria(request, usuario);
 
-        if (transacao.getCriadoPor() == null || transacao.getCriadoPor().getId() == null) {
-            Usuario usuarioPadrao = usuarioRepository.findAll().stream().findFirst().orElseThrow(
-                () -> new RuntimeException("Nenhum usuário cadastrado")
-            );
-            transacao.setCriadoPor(usuarioPadrao);
-        } else {
-            Usuario usuarioPersistido = usuarioRepository.findById(transacao.getCriadoPor().getId()).orElseThrow(
-                () -> new RuntimeException("Usuário não encontrado")
-            );
-            transacao.setCriadoPor(usuarioPersistido);
-        }
+        validarCategoria(categoria, request.tipo());
 
-        Carteira carteira = transacao.getCarteira();
-        Double saldoAtual = carteira.getSaldo() != null ? carteira.getSaldo() : 0.0;
-        BigDecimal valorTransacao = transacao.getValor();
+        Transacao transacao = new Transacao();
+        transacao.setCarteira(carteira);
+        transacao.setCategoria(categoria);
+        transacao.setCriadoPor(usuarioLogado.carregar());
+        transacao.setTipo(request.tipo());
+        transacao.setValor(normalizar(request.valor()));
+        transacao.setDescricao(request.descricao());
+        transacao.setData(request.data());
 
-        if (transacao.getTipo() == TipoTransacao.RECEITA) {
-            carteira.setSaldo(Double.valueOf(saldoAtual + valorTransacao.doubleValue()));
-        } else if (transacao.getTipo() == TipoTransacao.DESPESA) {
-            carteira.setSaldo(Double.valueOf(saldoAtual - valorTransacao.doubleValue()));
-        }
-
+        aplicar(carteira, transacao.getTipo(), transacao.getValor(), 1);
         carteiraRepository.save(carteira);
 
-        return transacaoRepository.save(transacao);
+        return TransacaoResponse.de(transacaoRepository.save(transacao));
     }
 
     @Transactional
-    public Transacao atualizar(Long id, Transacao transacaoAtualizada) {
-        Transacao transacao = buscarPorId(id);
+    public TransacaoResponse atualizar(Long id, TransacaoRequest request) {
+        Usuario usuario = usuarioLogado.obter();
+        Transacao transacao = obter(id);
 
-        if (transacao == null) {
+        Carteira origem = acesso.carregar(transacao.getCarteira().getId(), usuario, true, true);
+
+        Carteira destino = origem;
+        Long novaCarteiraId = IdRef.resolver(request.carteiraId(), request.carteira());
+
+        if (novaCarteiraId != null && !novaCarteiraId.equals(origem.getId())) {
+            destino = acesso.carregar(novaCarteiraId, usuario, true, true);
+        }
+
+        Categoria categoria = transacao.getCategoria();
+        Long novaCategoriaId = IdRef.resolver(request.categoriaId(), request.categoria());
+
+        if (novaCategoriaId != null) {
+            categoria = resolverCategoria(request, usuario);
+        }
+
+        TipoTransacao tipoFinal = request.tipo() != null ? request.tipo() : transacao.getTipo();
+
+        validarCategoria(categoria, tipoFinal);
+
+        aplicar(origem, transacao.getTipo(), transacao.getValor(), -1);
+
+        if (request.descricao() != null) {
+            transacao.setDescricao(request.descricao());
+        }
+        if (request.valor() != null) {
+            transacao.setValor(normalizar(request.valor()));
+        }
+        if (request.data() != null) {
+            transacao.setData(request.data());
+        }
+
+        transacao.setTipo(tipoFinal);
+        transacao.setCategoria(categoria);
+        transacao.setCarteira(destino);
+
+        aplicar(destino, transacao.getTipo(), transacao.getValor(), 1);
+
+        carteiraRepository.save(origem);
+        if (destino != origem) {
+            carteiraRepository.save(destino);
+        }
+
+        return TransacaoResponse.de(transacaoRepository.save(transacao));
+    }
+
+    @Transactional
+    public void excluir(Long id) {
+        Transacao transacao = obter(id);
+        Carteira carteira = acesso.carregar(transacao.getCarteira().getId(), usuarioLogado.obter(), true, true);
+
+        aplicar(carteira, transacao.getTipo(), transacao.getValor(), -1);
+        carteiraRepository.save(carteira);
+
+        transacaoRepository.delete(transacao);
+    }
+
+    private Transacao obter(Long id) {
+        return transacaoRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Transação não encontrada."));
+    }
+
+    private Carteira resolverCarteiraDeCadastro(TransacaoRequest request, Usuario usuario) {
+        Long carteiraId = IdRef.resolver(request.carteiraId(), request.carteira());
+
+        if (carteiraId != null) {
+            return acesso.carregar(carteiraId, usuario, true, true);
+        }
+
+        Carteira padrao = carteiraRepository.findFirstByDonoOrderByIdAsc(usuario)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.BAD_REQUEST, "Cadastre uma carteira antes de lançar transações."));
+
+        return acesso.carregar(padrao.getId(), usuario, true, true);
+    }
+
+    private Categoria resolverCategoria(TransacaoRequest request, Usuario usuario) {
+        Long categoriaId = IdRef.resolver(request.categoriaId(), request.categoria());
+
+        if (categoriaId == null) {
             return null;
         }
 
-        transacao.setDescricao(transacaoAtualizada.getDescricao());
-        if (transacaoAtualizada.getValor() != null) {
-            transacao.setValor(transacaoAtualizada.getValor());
-        }
-        if (transacaoAtualizada.getData() != null) {
-            transacao.setData(transacaoAtualizada.getData());
-        }
-        if (transacaoAtualizada.getTipo() != null) {
-            transacao.setTipo(transacaoAtualizada.getTipo());
-        }
-        if (transacaoAtualizada.getCarteira() != null && transacaoAtualizada.getCarteira().getId() != null) {
-            Carteira carteira = carteiraRepository.findById(transacaoAtualizada.getCarteira().getId()).orElse(null);
-            if (carteira != null) {
-                transacao.setCarteira(carteira);
-            }
-        }
-        if (transacaoAtualizada.getCategoria() != null && transacaoAtualizada.getCategoria().getId() != null) {
-            Categoria categoria = categoriaRepository.findById(transacaoAtualizada.getCategoria().getId()).orElse(null);
-            transacao.setCategoria(categoria);
-        }
-
-        return transacaoRepository.save(transacao);
+        return categoriaRepository.findById(categoriaId)
+                .filter(categoria -> categoria.getUsuario().getId().equals(usuario.getId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Categoria inválida."));
     }
 
-    @Transactional
-    public boolean excluir(Long id) {
-        Transacao transacao = buscarPorId(id);
+    private void validarCategoria(Categoria categoria, TipoTransacao tipo) {
+        if (categoria != null && categoria.getTipo() != null && categoria.getTipo() != tipo) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A categoria selecionada não é do tipo da transação.");
+        }
+    }
 
-        if (transacao == null) {
-            return false;
+    private void aplicar(Carteira carteira, TipoTransacao tipo, BigDecimal valor, int sinal) {
+        BigDecimal saldo = carteira.getSaldo() != null ? carteira.getSaldo() : BigDecimal.ZERO;
+        BigDecimal efeito = tipo == TipoTransacao.RECEITA ? valor : valor.negate();
+
+        if (sinal < 0) {
+            efeito = efeito.negate();
         }
 
-        Carteira carteira = transacao.getCarteira();
-        if (carteira != null && transacao.getValor() != null) {
-            Double saldoAtual = carteira.getSaldo() != null ? carteira.getSaldo() : 0.0;
-            BigDecimal valor = transacao.getValor();
+        carteira.setSaldo(saldo.add(efeito).setScale(2, RoundingMode.HALF_UP));
+    }
 
-            if (transacao.getTipo() == TipoTransacao.RECEITA) {
-                carteira.setSaldo(Double.valueOf(saldoAtual - valor.doubleValue()));
-            } else if (transacao.getTipo() == TipoTransacao.DESPESA) {
-                carteira.setSaldo(Double.valueOf(saldoAtual + valor.doubleValue()));
-            }
-            carteiraRepository.save(carteira);
-        }
-
-        transacaoRepository.delete(transacao);
-        return true;
+    private BigDecimal normalizar(BigDecimal valor) {
+        return valor.setScale(2, RoundingMode.HALF_UP);
     }
 }

@@ -2,61 +2,142 @@ package com.ifpr.backend.service;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.ifpr.backend.dto.CarteiraMembroRequest;
+import com.ifpr.backend.dto.CarteiraMembroResponse;
+import com.ifpr.backend.dto.IdRef;
+import com.ifpr.backend.enums.PapelCarteira;
+import com.ifpr.backend.exception.ApiException;
+import com.ifpr.backend.model.Carteira;
 import com.ifpr.backend.model.CarteiraMembro;
+import com.ifpr.backend.model.Usuario;
 import com.ifpr.backend.repository.CarteiraMembroRepository;
+import com.ifpr.backend.repository.CarteiraRepository;
+import com.ifpr.backend.repository.UsuarioRepository;
+import com.ifpr.backend.security.UsuarioLogado;
 
 @Service
 public class CarteiraMembroService {
 
-    @Autowired
-    private CarteiraMembroRepository carteiraMembroRepository;
+    private final CarteiraMembroRepository carteiraMembroRepository;
+    private final CarteiraRepository carteiraRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final AcessoCarteira acesso;
+    private final UsuarioLogado usuarioLogado;
 
-    public List<CarteiraMembro> listarTodos() {
-        return carteiraMembroRepository.findAll();
+    public CarteiraMembroService(
+            CarteiraMembroRepository carteiraMembroRepository,
+            CarteiraRepository carteiraRepository,
+            UsuarioRepository usuarioRepository,
+            AcessoCarteira acesso,
+            UsuarioLogado usuarioLogado) {
+        this.carteiraMembroRepository = carteiraMembroRepository;
+        this.carteiraRepository = carteiraRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.acesso = acesso;
+        this.usuarioLogado = usuarioLogado;
     }
 
-    public CarteiraMembro buscarPorId(Long id) {
-        return carteiraMembroRepository.findById(id).orElse(null);
+    @Transactional(readOnly = true)
+    public List<CarteiraMembroResponse> listar(Long carteiraId) {
+        Usuario usuario = usuarioLogado.obter();
+
+        List<CarteiraMembro> membros;
+
+        if (carteiraId != null) {
+            Carteira carteira = acesso.carregar(carteiraId, usuario, false, false);
+            membros = carteiraMembroRepository.findByCarteira(carteira);
+        } else {
+            List<Carteira> carteiras = carteiraRepository.findAcessiveis(usuario);
+            membros = carteiras.isEmpty() ? List.of() : carteiraMembroRepository.findByCarteiraIn(carteiras);
+        }
+
+        return membros.stream().map(CarteiraMembroResponse::de).toList();
     }
 
-    public CarteiraMembro cadastrar(CarteiraMembro membro) {
-        return carteiraMembroRepository.save(membro);
+    @Transactional(readOnly = true)
+    public CarteiraMembroResponse buscar(Long id) {
+        CarteiraMembro membro = obter(id);
+        acesso.carregar(membro.getCarteira().getId(), usuarioLogado.obter(), false, false);
+
+        return CarteiraMembroResponse.de(membro);
     }
 
-    public CarteiraMembro atualizar(Long id, CarteiraMembro membroAtualizado) {
+    @Transactional
+    public CarteiraMembroResponse cadastrar(CarteiraMembroRequest request) {
+        Usuario usuario = usuarioLogado.obter();
 
-        CarteiraMembro membro = buscarPorId(id);
+        Long carteiraId = IdRef.resolver(request.carteiraId(), request.carteira());
+        Long usuarioId = IdRef.resolver(request.usuarioId(), request.usuario());
 
-        if (membro == null) {
-            return null;
+        if (carteiraId == null || usuarioId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe a carteira e o usuário.");
         }
 
-        if (membroAtualizado.getCarteira() != null) {
-            membro.setCarteira(membroAtualizado.getCarteira());
-        }
-        if (membroAtualizado.getUsuario() != null) {
-            membro.setUsuario(membroAtualizado.getUsuario());
-        }
-        if (membroAtualizado.getPapel() != null) {
-            membro.setPapel(membroAtualizado.getPapel());
+        Carteira carteira = acesso.carregarComoDono(carteiraId, usuario);
+        PapelCarteira papel = validarPapel(request.papel());
+
+        Usuario convidado = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
+
+        if (convidado.getId().equals(carteira.getDono().getId())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "O dono já possui acesso total à carteira.");
         }
 
-        return carteiraMembroRepository.save(membro);
+        if (carteiraMembroRepository.existsByCarteiraAndUsuario(carteira, convidado)) {
+            throw new ApiException(HttpStatus.CONFLICT, "Este usuário já participa da carteira.");
+        }
+
+        CarteiraMembro membro = new CarteiraMembro();
+        membro.setCarteira(carteira);
+        membro.setUsuario(convidado);
+        membro.setPapel(papel);
+
+        return CarteiraMembroResponse.de(carteiraMembroRepository.save(membro));
     }
 
-    public boolean excluir(Long id) {
+    @Transactional
+    public CarteiraMembroResponse atualizar(Long id, CarteiraMembroRequest request) {
+        CarteiraMembro membro = obter(id);
 
-        CarteiraMembro membro = buscarPorId(id);
+        acesso.carregarComoDono(membro.getCarteira().getId(), usuarioLogado.obter());
 
-        if (membro == null) {
-            return false;
+        membro.setPapel(validarPapel(request.papel()));
+
+        return CarteiraMembroResponse.de(carteiraMembroRepository.save(membro));
+    }
+
+    @Transactional
+    public void excluir(Long id) {
+        Usuario usuario = usuarioLogado.obter();
+        CarteiraMembro membro = obter(id);
+
+        boolean saindoDaCarteira = membro.getUsuario().getId().equals(usuario.getId());
+
+        if (!saindoDaCarteira) {
+            acesso.carregarComoDono(membro.getCarteira().getId(), usuario);
         }
 
         carteiraMembroRepository.delete(membro);
+    }
 
-        return true;
+    private CarteiraMembro obter(Long id) {
+        return carteiraMembroRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Membro não encontrado."));
+    }
+
+    private PapelCarteira validarPapel(PapelCarteira papel) {
+        if (papel == null) {
+            return PapelCarteira.VISUALIZADOR;
+        }
+
+        if (papel == PapelCarteira.DONO) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Não é possível atribuir o papel de dono a um membro.");
+        }
+
+        return papel;
     }
 }

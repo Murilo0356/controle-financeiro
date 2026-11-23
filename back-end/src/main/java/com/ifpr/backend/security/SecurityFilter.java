@@ -1,29 +1,33 @@
 package com.ifpr.backend.security;
 
-import com.ifpr.backend.model.Usuario;
-import com.ifpr.backend.repository.UsuarioRepository;
-import com.ifpr.backend.service.TokenService;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.io.IOException;
+import java.util.Collections;
+
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.io.IOException;
-import java.util.Collections;
+import com.ifpr.backend.repository.UsuarioRepository;
+import com.ifpr.backend.service.TokenService;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 @Component
 public class SecurityFilter extends OncePerRequestFilter {
 
-    @Autowired
-    private TokenService tokenService;
+    private static final String PREFIXO = "Bearer ";
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
+    private final TokenService tokenService;
+    private final UsuarioRepository usuarioRepository;
+
+    public SecurityFilter(TokenService tokenService, UsuarioRepository usuarioRepository) {
+        this.tokenService = tokenService;
+        this.usuarioRepository = usuarioRepository;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -31,24 +35,26 @@ public class SecurityFilter extends OncePerRequestFilter {
 
         String token = recuperarToken(request);
 
-        if (token != null && tokenService.isTokenValido(token)) {
-            String email = tokenService.getEmailDoToken(token);
-            Usuario usuario = usuarioRepository.findByEmail(email).orElse(null);
-
-            if (usuario != null) {
-                var authentication = new UsernamePasswordAuthenticationToken(usuario, null, Collections.emptyList());
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-            }
+        if (token != null) {
+            tokenService.extrairIdUsuario(token)
+                    .flatMap(usuarioRepository::findById)
+                    .ifPresent(usuario -> {
+                        var autenticacao = new UsernamePasswordAuthenticationToken(
+                                usuario, null, Collections.emptyList());
+                        SecurityContextHolder.getContext().setAuthentication(autenticacao);
+                    });
         }
 
         filterChain.doFilter(request, response);
     }
 
     private String recuperarToken(HttpServletRequest request) {
-        String authHeader = request.getHeader("Authorization");
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+        String cabecalho = request.getHeader("Authorization");
+
+        if (cabecalho == null || !cabecalho.startsWith(PREFIXO)) {
             return null;
         }
-        return authHeader.replace("Bearer ", "");
+
+        return cabecalho.substring(PREFIXO.length()).trim();
     }
 }

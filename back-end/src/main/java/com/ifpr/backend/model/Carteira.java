@@ -1,9 +1,11 @@
 package com.ifpr.backend.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -13,11 +15,16 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AccessLevel;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.Setter;
+import lombok.ToString;
 
 @Entity
-@Data
+@Getter
+@Setter
+@ToString(exclude = {"dono", "membros", "transacoes"})
+@EqualsAndHashCode(exclude = {"dono", "membros", "transacoes"})
 public class Carteira {
 
     @Id
@@ -32,7 +39,8 @@ public class Carteira {
 
     private String descricao;
 
-    private Double saldo = 0.0;
+    @Column(precision = 15, scale = 2)
+    private BigDecimal saldo = BigDecimal.ZERO;
 
     private LocalDateTime criadoEm;
 

@@ -1,60 +1,65 @@
 package com.ifpr.backend.service;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.Optional;
+
+import javax.crypto.SecretKey;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
-import java.util.Date;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 
 @Service
 public class TokenService {
 
-    @Value("${jwt.secret:uma_chave_secreta_com_pelo_menos_32_caracteres_123456}")
+    @Value("${jwt.secret}")
     private String secret;
 
     @Value("${jwt.expiration:86400000}")
     private Long expiration;
 
-    private SecretKey getSigningKey() {
-        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
-        return Keys.hmacShaKeyFor(keyBytes);
+    private SecretKey chave;
+
+    @PostConstruct
+    void iniciar() {
+        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+
+        if (bytes.length < 32) {
+            throw new IllegalStateException("A propriedade jwt.secret precisa ter pelo menos 32 caracteres.");
+        }
+
+        this.chave = Keys.hmacShaKeyFor(bytes);
     }
 
-    public String gerarTokenJwt(String email) {
+    public String gerarTokenJwt(Long idUsuario) {
         Date agora = new Date();
         Date dataExpiracao = new Date(agora.getTime() + expiration);
 
         return Jwts.builder()
-                .subject(email)
+                .subject(String.valueOf(idUsuario))
                 .issuedAt(agora)
                 .expiration(dataExpiracao)
-                .signWith(getSigningKey())
+                .signWith(chave)
                 .compact();
     }
 
-    public String getEmailDoToken(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-
-        return claims.getSubject();
-    }
-
-    public boolean isTokenValido(String token) {
+    public Optional<Long> extrairIdUsuario(String token) {
         try {
-            Jwts.parser()
-                    .verifyWith(getSigningKey())
+            String assunto = Jwts.parser()
+                    .verifyWith(chave)
                     .build()
-                    .parseSignedClaims(token);
-            return true;
-        } catch (Exception e) {
-            return false;
+                    .parseSignedClaims(token)
+                    .getPayload()
+                    .getSubject();
+
+            return Optional.of(Long.valueOf(assunto));
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
         }
     }
 }

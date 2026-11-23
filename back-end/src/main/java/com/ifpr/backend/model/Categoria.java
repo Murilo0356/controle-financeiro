@@ -2,10 +2,8 @@ package com.ifpr.backend.model;
 
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.ifpr.backend.enums.TipoTransacao;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -16,11 +14,16 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AccessLevel;
-import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.Setter;
+import lombok.ToString;
 
 @Entity
-@Data
+@Getter
+@Setter
+@ToString(exclude = {"usuario", "transacoes"})
+@EqualsAndHashCode(exclude = {"usuario", "transacoes"})
 public class Categoria {
 
     @Id
@@ -40,8 +43,7 @@ public class Categoria {
 
     private String icone;
 
-    @JsonIgnore
-    @OneToMany(mappedBy = "categoria", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "categoria")
     @Setter(AccessLevel.NONE)
     private List<Transacao> transacoes;
 

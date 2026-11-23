@@ -4,9 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.ifpr.backend.enums.TipoTransacao;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -35,15 +35,12 @@ public class Transacao {
     private Long id;
 
     @ManyToOne(optional = false)
-    @JsonIgnoreProperties({"transacoes", "usuario", "criadoEm", "hibernateLazyInitializer", "handler"})
     private Carteira carteira;
 
     @ManyToOne
-    @JsonIgnoreProperties({"transacoes", "hibernateLazyInitializer", "handler"})
     private Categoria categoria;
 
     @ManyToOne(optional = false)
-    @JsonIgnoreProperties({"transacoes", "senhaCriptografada", "senha", "hibernateLazyInitializer", "handler"})
     private Usuario criadoPor;
 
     @NotNull(message = "Tipo obrigatório")
@@ -52,6 +49,7 @@ public class Transacao {
 
     @NotNull(message = "Valor obrigatório")
     @DecimalMin(value = "0.01", message = "O valor deve ser maior que zero")
+    @Column(precision = 15, scale = 2)
     private BigDecimal valor;
 
     private String descricao;

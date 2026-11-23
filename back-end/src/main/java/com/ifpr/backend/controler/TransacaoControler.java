@@ -2,63 +2,49 @@ package com.ifpr.backend.controler;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import com.ifpr.backend.model.Transacao;
+import com.ifpr.backend.dto.TransacaoRequest;
+import com.ifpr.backend.dto.TransacaoResponse;
 import com.ifpr.backend.service.TransacaoService;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/transacoes")
-@CrossOrigin(origins = "*")
 public class TransacaoControler {
 
-    @Autowired
-    private TransacaoService transacaoService;
+    private final TransacaoService transacaoService;
+
+    public TransacaoControler(TransacaoService transacaoService) {
+        this.transacaoService = transacaoService;
+    }
 
     @GetMapping
-    public ResponseEntity<List<Transacao>> listarTodos() {
-        return ResponseEntity.ok(transacaoService.listarTodos());
+    public ResponseEntity<List<TransacaoResponse>> listarTodos() {
+        return ResponseEntity.ok(transacaoService.listar());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Transacao> buscarPorId(@PathVariable Long id) {
-        Transacao transacao = transacaoService.buscarPorId(id);
-
-        if (transacao == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        return ResponseEntity.ok(transacao);
+    public ResponseEntity<TransacaoResponse> buscarPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(transacaoService.buscar(id));
     }
 
     @PostMapping
-    public ResponseEntity<Transacao> cadastrar(@RequestBody Transacao transacao) {
-        Transacao novaTransacao = transacaoService.cadastrar(transacao);
-        return ResponseEntity.status(HttpStatus.CREATED).body(novaTransacao);
+    public ResponseEntity<TransacaoResponse> cadastrar(@Valid @RequestBody TransacaoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(transacaoService.cadastrar(request));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Transacao> atualizar(@PathVariable Long id, @RequestBody Transacao transacao) {
-        Transacao transacaoAtualizada = transacaoService.atualizar(id, transacao);
-
-        if (transacaoAtualizada == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        return ResponseEntity.ok(transacaoAtualizada);
+    public ResponseEntity<TransacaoResponse> atualizar(@PathVariable Long id, @Valid @RequestBody TransacaoRequest request) {
+        return ResponseEntity.ok(transacaoService.atualizar(id, request));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
-        boolean excluiu = transacaoService.excluir(id);
-
-        if (!excluiu) {
-            return ResponseEntity.notFound().build();
-        }
-
+        transacaoService.excluir(id);
         return ResponseEntity.noContent().build();
     }
 }

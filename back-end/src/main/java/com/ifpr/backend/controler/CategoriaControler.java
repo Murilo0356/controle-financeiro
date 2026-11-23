@@ -2,59 +2,49 @@ package com.ifpr.backend.controler;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import com.ifpr.backend.model.Categoria;
+import com.ifpr.backend.dto.CategoriaRequest;
+import com.ifpr.backend.dto.CategoriaResponse;
 import com.ifpr.backend.service.CategoriaService;
 
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/categorias")
-@CrossOrigin(origins = "*")
 public class CategoriaControler {
 
-    @Autowired
-    private CategoriaService categoriaService;
+    private final CategoriaService categoriaService;
+
+    public CategoriaControler(CategoriaService categoriaService) {
+        this.categoriaService = categoriaService;
+    }
 
     @GetMapping
-    public ResponseEntity<List<Categoria>> listarTodos() {
-        return ResponseEntity.ok(categoriaService.listarTodos());
+    public ResponseEntity<List<CategoriaResponse>> listarTodos() {
+        return ResponseEntity.ok(categoriaService.listar());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Categoria> buscarPorId(@PathVariable Long id) {
-        Categoria categoria = categoriaService.buscarPorId(id);
-        if (categoria == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(categoria);
+    public ResponseEntity<CategoriaResponse> buscarPorId(@PathVariable Long id) {
+        return ResponseEntity.ok(categoriaService.buscar(id));
     }
 
     @PostMapping
-    public ResponseEntity<Categoria> cadastrar(@Valid @RequestBody Categoria categoria) {
-        Categoria novaCategoria = categoriaService.cadastrar(categoria);
-        return ResponseEntity.status(HttpStatus.CREATED).body(novaCategoria);
+    public ResponseEntity<CategoriaResponse> cadastrar(@Valid @RequestBody CategoriaRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(categoriaService.cadastrar(request));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Categoria> atualizar(@PathVariable Long id, @Valid @RequestBody Categoria categoria) {
-        Categoria categoriaAtualizada = categoriaService.atualizar(id, categoria);
-        if (categoriaAtualizada == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(categoriaAtualizada);
+    public ResponseEntity<CategoriaResponse> atualizar(@PathVariable Long id, @Valid @RequestBody CategoriaRequest request) {
+        return ResponseEntity.ok(categoriaService.atualizar(id, request));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
-        boolean excluiu = categoriaService.excluir(id);
-        if (!excluiu) {
-            return ResponseEntity.notFound().build();
-        }
+        categoriaService.excluir(id);
         return ResponseEntity.noContent().build();
     }
 }

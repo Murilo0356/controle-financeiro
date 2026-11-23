@@ -1,72 +1,86 @@
 package com.ifpr.backend.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.ifpr.backend.dto.CarteiraRequest;
+import com.ifpr.backend.dto.CarteiraResponse;
+import com.ifpr.backend.enums.PapelCarteira;
 import com.ifpr.backend.model.Carteira;
 import com.ifpr.backend.model.Usuario;
 import com.ifpr.backend.repository.CarteiraRepository;
-import com.ifpr.backend.repository.UsuarioRepository;
+import com.ifpr.backend.security.UsuarioLogado;
 
 @Service
 public class CarteiraService {
 
-    @Autowired
-    private CarteiraRepository carteiraRepository;
+    private final CarteiraRepository carteiraRepository;
+    private final AcessoCarteira acesso;
+    private final UsuarioLogado usuarioLogado;
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
-
-    public List<Carteira> listarTodas() {
-        return carteiraRepository.findAll();
+    public CarteiraService(
+            CarteiraRepository carteiraRepository,
+            AcessoCarteira acesso,
+            UsuarioLogado usuarioLogado) {
+        this.carteiraRepository = carteiraRepository;
+        this.acesso = acesso;
+        this.usuarioLogado = usuarioLogado;
     }
 
-    public Carteira buscarPorId(Long id) {
-        return carteiraRepository.findById(id).orElse(null);
+    @Transactional(readOnly = true)
+    public List<CarteiraResponse> listar() {
+        Usuario usuario = usuarioLogado.obter();
+
+        return carteiraRepository.findAcessiveis(usuario).stream()
+                .map(carteira -> CarteiraResponse.de(carteira, acesso.papel(carteira, usuario)))
+                .toList();
     }
 
-    public Carteira cadastrar(Carteira carteira) {
-        if (carteira.getDono() == null || carteira.getDono().getId() == null) {
-            Usuario usuarioPadrao = usuarioRepository.findAll().stream().findFirst().orElseThrow(
-                () -> new RuntimeException("Nenhum usuário encontrado no sistema")
-            );
-            carteira.setDono(usuarioPadrao);
-        } else {
-            Usuario donoPersistido = usuarioRepository.findById(carteira.getDono().getId()).orElseThrow(
-                () -> new RuntimeException("Usuário informado não existe")
-            );
-            carteira.setDono(donoPersistido);
-        }
-        
-        return carteiraRepository.save(carteira);
+    @Transactional(readOnly = true)
+    public CarteiraResponse buscar(Long id) {
+        Usuario usuario = usuarioLogado.obter();
+        Carteira carteira = acesso.carregar(id, usuario, false, false);
+
+        return CarteiraResponse.de(carteira, acesso.papel(carteira, usuario));
     }
 
-    public Carteira atualizar(Long id, Carteira carteiraAtualizada) {
-        Carteira carteira = buscarPorId(id);
+    @Transactional
+    public CarteiraResponse cadastrar(CarteiraRequest request) {
+        Carteira carteira = new Carteira();
+        carteira.setDono(usuarioLogado.carregar());
+        carteira.setNome(request.nome().trim());
+        carteira.setDescricao(request.descricao());
+        carteira.setSaldo(normalizar(request.saldo()));
 
-        if (carteira == null) {
-            return null;
-        }
-
-        carteira.setNome(carteiraAtualizada.getNome());
-        carteira.setDescricao(carteiraAtualizada.getDescricao());
-        if (carteiraAtualizada.getSaldo() != null) {
-            carteira.setSaldo(carteiraAtualizada.getSaldo());
-        }
-
-        return carteiraRepository.save(carteira);
+        return CarteiraResponse.de(carteiraRepository.save(carteira), PapelCarteira.DONO);
     }
 
-    public boolean excluir(Long id) {
-        Carteira carteira = buscarPorId(id);
+    @Transactional
+    public CarteiraResponse atualizar(Long id, CarteiraRequest request) {
+        Usuario usuario = usuarioLogado.obter();
+        Carteira carteira = acesso.carregarComoDono(id, usuario);
 
-        if (carteira == null) {
-            return false;
+        carteira.setNome(request.nome().trim());
+        carteira.setDescricao(request.descricao());
+
+        if (request.saldo() != null) {
+            carteira.setSaldo(normalizar(request.saldo()));
         }
 
+        return CarteiraResponse.de(carteiraRepository.save(carteira), PapelCarteira.DONO);
+    }
+
+    @Transactional
+    public void excluir(Long id) {
+        Carteira carteira = acesso.carregarComoDono(id, usuarioLogado.obter());
         carteiraRepository.delete(carteira);
-        return true;
+    }
+
+    private BigDecimal normalizar(BigDecimal valor) {
+        return valor == null ? BigDecimal.ZERO : valor.setScale(2, RoundingMode.HALF_UP);
     }
 }

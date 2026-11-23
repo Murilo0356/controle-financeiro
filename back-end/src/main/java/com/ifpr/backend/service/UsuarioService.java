@@ -1,82 +1,98 @@
 package com.ifpr.backend.service;
 
-import java.util.List;
-
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.ifpr.backend.dto.UsuarioAtualizarRequest;
+import com.ifpr.backend.dto.UsuarioCadastroRequest;
+import com.ifpr.backend.exception.ApiException;
 import com.ifpr.backend.model.Usuario;
 import com.ifpr.backend.repository.UsuarioRepository;
+import com.ifpr.backend.security.UsuarioLogado;
 
 @Service
 public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
-    private final BCryptPasswordEncoder passwordEncoder;
+    private final PasswordEncoder passwordEncoder;
+    private final UsuarioLogado usuarioLogado;
 
-    public UsuarioService(UsuarioRepository usuarioRepository) {
+    public UsuarioService(
+            UsuarioRepository usuarioRepository,
+            PasswordEncoder passwordEncoder,
+            UsuarioLogado usuarioLogado) {
         this.usuarioRepository = usuarioRepository;
-        this.passwordEncoder = new BCryptPasswordEncoder();
+        this.passwordEncoder = passwordEncoder;
+        this.usuarioLogado = usuarioLogado;
     }
 
-    public List<Usuario> listarTodos() {
-        return usuarioRepository.findAll();
-    }
-
+    @Transactional(readOnly = true)
     public Usuario buscarPorId(Long id) {
-        return usuarioRepository.findById(id).orElse(null);
+        exigirProprioUsuario(id);
+        return carregar(id);
     }
 
-    public Usuario cadastrar(Usuario usuario) {
-        if (usuarioRepository.existsByEmail(usuario.getEmail())) {
-            throw new IllegalArgumentException("E-mail já cadastrado.");
+    @Transactional
+    public Usuario cadastrar(UsuarioCadastroRequest request) {
+        String email = request.email().trim();
+
+        if (usuarioRepository.existsByEmail(email)) {
+            throw new ApiException(HttpStatus.CONFLICT, "E-mail já cadastrado.");
         }
 
-        String senhaHash = passwordEncoder.encode(
-            usuario.getSenhaCriptografada()
-        );
-
-        usuario.setSenhaCriptografada(senhaHash);
+        Usuario usuario = new Usuario();
+        usuario.setNome(request.nome().trim());
+        usuario.setEmail(email);
+        usuario.setSenhaCriptografada(passwordEncoder.encode(request.senhaCriptografada()));
 
         return usuarioRepository.save(usuario);
     }
 
-    public Usuario atualizar(Long id, Usuario usuarioAtualizado) {
-        Usuario usuarioExistente = buscarPorId(id);
-        if (usuarioExistente == null) {
-            return null;
+    @Transactional
+    public Usuario atualizar(Long id, UsuarioAtualizarRequest request) {
+        exigirProprioUsuario(id);
+        Usuario usuario = carregar(id);
+
+        if (request.nome() != null && !request.nome().isBlank()) {
+            usuario.setNome(request.nome().trim());
         }
 
-        if (usuarioAtualizado.getNome() != null) {
-            usuarioExistente.setNome(usuarioAtualizado.getNome());
-        }
-        if (usuarioAtualizado.getEmail() != null) {
-            usuarioExistente.setEmail(usuarioAtualizado.getEmail());
+        if (request.email() != null && !request.email().isBlank()) {
+            String novoEmail = request.email().trim();
+
+            boolean emailEmUso = usuarioRepository.findByEmail(novoEmail)
+                    .filter(outro -> !outro.getId().equals(id))
+                    .isPresent();
+
+            if (emailEmUso) {
+                throw new ApiException(HttpStatus.CONFLICT, "E-mail já cadastrado.");
+            }
+
+            usuario.setEmail(novoEmail);
         }
 
-        return usuarioRepository.save(usuarioExistente);
+        return usuarioRepository.save(usuario);
     }
 
+    @Transactional(readOnly = true)
     public Usuario login(String email, String senha) {
-        Usuario usuario = usuarioRepository.findByEmail(email)
-            .orElseThrow(() ->
-                new IllegalArgumentException("E-mail ou senha inválidos.")
-            );
+        Usuario usuario = usuarioRepository.findByEmail(email.trim())
+                .orElseThrow(() -> new IllegalArgumentException("E-mail ou senha inválidos."));
 
-        if (!passwordEncoder.matches(
-                senha,
-                usuario.getSenhaCriptografada()
-        )) {
+        if (!passwordEncoder.matches(senha, usuario.getSenhaCriptografada())) {
             throw new IllegalArgumentException("E-mail ou senha inválidos.");
         }
 
         return usuario;
     }
 
-    public void alterarSenha(Long idUsuario, String senhaAtual, String novaSenha) {
-        Usuario usuario = usuarioRepository.findById(idUsuario)
-                .orElseThrow(() -> new RuntimeException("Usuário não encontrado."));
+    @Transactional
+    public void alterarSenha(Long id, String senhaAtual, String novaSenha) {
+        exigirProprioUsuario(id);
+        Usuario usuario = carregar(id);
 
         if (!passwordEncoder.matches(senhaAtual, usuario.getSenhaCriptografada())) {
             throw new BadCredentialsException("A senha atual está incorreta.");
@@ -86,15 +102,20 @@ public class UsuarioService {
         usuarioRepository.save(usuario);
     }
 
-    public boolean excluir(Long id) {
-        Usuario usuario = buscarPorId(id);
+    @Transactional
+    public void excluir(Long id) {
+        exigirProprioUsuario(id);
+        usuarioRepository.delete(carregar(id));
+    }
 
-        if (usuario == null) {
-            return false;
+    private Usuario carregar(Long id) {
+        return usuarioRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
+    }
+
+    private void exigirProprioUsuario(Long id) {
+        if (!usuarioLogado.obter().getId().equals(id)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Você só pode acessar os seus próprios dados.");
         }
-
-        usuarioRepository.delete(usuario);
-
-        return true;
     }
 }
