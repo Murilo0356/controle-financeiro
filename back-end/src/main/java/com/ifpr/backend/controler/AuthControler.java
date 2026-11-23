@@ -5,7 +5,6 @@ import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ifpr.backend.dto.EsqueciSenhaRequest;
@@ -15,7 +14,6 @@ import com.ifpr.backend.service.RecuperacaoSenhaService;
 import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/auth")
 public class AuthControler {
 
     private final RecuperacaoSenhaService recuperacaoSenhaService;
@@ -24,7 +22,7 @@ public class AuthControler {
         this.recuperacaoSenhaService = recuperacaoSenhaService;
     }
 
-    @PostMapping("/forgot-password")
+    @PostMapping({"/auth/forgot-password", "/usuarios/esqueci-senha"})
     public ResponseEntity<Map<String, String>> esqueciSenha(@Valid @RequestBody EsqueciSenhaRequest request) {
         recuperacaoSenhaService.solicitar(request.email());
 
@@ -32,7 +30,7 @@ public class AuthControler {
                 "mensagem", "Se este e-mail estiver cadastrado, você receberá as instruções em instantes."));
     }
 
-    @PostMapping("/reset-password")
+    @PostMapping({"/auth/reset-password", "/usuarios/redefinir-senha"})
     public ResponseEntity<Map<String, String>> redefinirSenha(@Valid @RequestBody RedefinirSenhaRequest request) {
         recuperacaoSenhaService.redefinir(request.token(), request.novaSenha());
 
