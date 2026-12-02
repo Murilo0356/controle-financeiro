@@ -1,4 +1,3 @@
-
 package com.ifpr.backend.dto;
 
 import com.ifpr.backend.enums.PapelCarteira;
