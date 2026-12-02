@@ -1,7 +1,6 @@
 package com.ifpr.backend.service;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,7 +82,7 @@ public class UsuarioService {
                 .orElseThrow(() -> new IllegalArgumentException("E-mail ou senha inválidos."));
 
         if (!passwordEncoder.matches(senha, usuario.getSenhaCriptografada())) {
-            throw new IllegalArgumentException("E-mail ou senha inválidos.");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos.");
         }
 
         return usuario;
@@ -95,7 +94,7 @@ public class UsuarioService {
         Usuario usuario = carregar(id);
 
         if (!passwordEncoder.matches(senhaAtual, usuario.getSenhaCriptografada())) {
-            throw new BadCredentialsException("A senha atual está incorreta.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "A senha atual está incorreta.");
         }
 
         usuario.setSenhaCriptografada(passwordEncoder.encode(novaSenha));

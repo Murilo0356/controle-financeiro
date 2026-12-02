@@ -62,7 +62,8 @@ public class CarteiraService {
     @Transactional
     public CarteiraResponse atualizar(Long id, CarteiraRequest request) {
         Usuario usuario = usuarioLogado.obter();
-        Carteira carteira = acesso.carregarComoDono(id, usuario);
+        Carteira carteira = acesso.carregar(id, usuario, true, true);
+        acesso.exigirDono(carteira, usuario);
 
         carteira.setNome(request.nome().trim());
         carteira.setDescricao(request.descricao());

@@ -4,7 +4,6 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.*;
 
 import com.ifpr.backend.dto.AlterarSenhaRequest;
@@ -34,17 +33,13 @@ public class UsuarioControler {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
-        try {
-            Usuario usuario = usuarioService.login(request.email(), request.senha());
-            String token = tokenService.gerarTokenJwt(usuario.getId());
+    public ResponseEntity<Map<String, Object>> login(@Valid @RequestBody LoginRequest request) {
+        Usuario usuario = usuarioService.login(request.email(), request.senha());
+        String token = tokenService.gerarTokenJwt(usuario.getId());
 
-            return ResponseEntity.ok(Map.of(
-                    "usuario", UsuarioResponse.de(usuario),
-                    "token", token));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
-        }
+        return ResponseEntity.ok(Map.of(
+                "usuario", UsuarioResponse.de(usuario),
+                "token", token));
     }
 
     @GetMapping("/me")
@@ -70,13 +65,9 @@ public class UsuarioControler {
     }
 
     @PutMapping("/{id}/alterar-senha")
-    public ResponseEntity<?> alterarSenha(@PathVariable Long id, @Valid @RequestBody AlterarSenhaRequest request) {
-        try {
-            usuarioService.alterarSenha(id, request.senhaAtual(), request.novaSenha());
-            return ResponseEntity.ok().build();
-        } catch (BadCredentialsException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
-        }
+    public ResponseEntity<Void> alterarSenha(@PathVariable Long id, @Valid @RequestBody AlterarSenhaRequest request) {
+        usuarioService.alterarSenha(id, request.senhaAtual(), request.novaSenha());
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{id}")

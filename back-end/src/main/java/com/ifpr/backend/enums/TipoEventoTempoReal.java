@@ -1,0 +1,12 @@
+package com.ifpr.backend.enums;
+
+public enum TipoEventoTempoReal {
+    TRANSACAO_CRIADA,
+    TRANSACAO_ATUALIZADA,
+    TRANSACAO_EXCLUIDA,
+    CARTEIRA_ATUALIZADA,
+    CARTEIRA_REMOVIDA,
+    MEMBRO_ADICIONADO,
+    MEMBRO_ALTERADO,
+    MEMBRO_REMOVIDO
+}

@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 import com.ifpr.backend.enums.PapelCarteira;
 import com.ifpr.backend.exception.ApiException;
 import com.ifpr.backend.model.Carteira;
-import com.ifpr.backend.model.CarteiraMembro;
 import com.ifpr.backend.model.Usuario;
 import com.ifpr.backend.repository.CarteiraMembroRepository;
 import com.ifpr.backend.repository.CarteiraRepository;
@@ -28,8 +27,7 @@ public class AcessoCarteira {
         }
 
         return carteiraMembroRepository.findByCarteiraAndUsuario(carteira, usuario)
-                .map(CarteiraMembro::getPapel)
-                .map(papel -> papel != null ? papel : PapelCarteira.VISUALIZADOR)
+                .map(membro -> membro.getPapel() != null ? membro.getPapel() : PapelCarteira.VISUALIZADOR)
                 .orElse(null);
     }
 

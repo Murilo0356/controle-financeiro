@@ -34,3 +34,13 @@ build/
 .vscode/
 
 **/application-secrets.properties
+application-secrets.properties
+.env
+*.env
+target/
+build/
+.idea/
+.vscode/
+*.iml
+*.log
+node_modules/

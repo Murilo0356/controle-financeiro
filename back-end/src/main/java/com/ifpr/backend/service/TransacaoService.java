@@ -102,16 +102,27 @@ public class TransacaoService {
     @Transactional
     public TransacaoResponse atualizar(Long id, TransacaoRequest request) {
         Usuario usuario = usuarioLogado.obter();
-        Transacao transacao = obter(id);
 
-        Carteira origem = acesso.carregar(transacao.getCarteira().getId(), usuario, true, true);
-
-        Carteira destino = origem;
+        Long origemId = carteiraIdDaTransacao(id);
         Long novaCarteiraId = IdRef.resolver(request.carteiraId(), request.carteira());
+        Long destinoId = novaCarteiraId != null ? novaCarteiraId : origemId;
 
-        if (novaCarteiraId != null && !novaCarteiraId.equals(origem.getId())) {
-            destino = acesso.carregar(novaCarteiraId, usuario, true, true);
+        Carteira origem;
+        Carteira destino;
+
+        if (destinoId.equals(origemId)) {
+            origem = acesso.carregar(origemId, usuario, true, true);
+            destino = origem;
+        } else if (origemId < destinoId) {
+            origem = acesso.carregar(origemId, usuario, true, true);
+            destino = acesso.carregar(destinoId, usuario, true, true);
+        } else {
+            destino = acesso.carregar(destinoId, usuario, true, true);
+            origem = acesso.carregar(origemId, usuario, true, true);
         }
+
+        Transacao transacao = obter(id);
+        exigirCarteira(transacao, origemId);
 
         Categoria categoria = transacao.getCategoria();
         Long novaCategoriaId = IdRef.resolver(request.categoriaId(), request.categoria());
@@ -152,13 +163,27 @@ public class TransacaoService {
 
     @Transactional
     public void excluir(Long id) {
+        Long carteiraId = carteiraIdDaTransacao(id);
+        Carteira carteira = acesso.carregar(carteiraId, usuarioLogado.obter(), true, true);
+
         Transacao transacao = obter(id);
-        Carteira carteira = acesso.carregar(transacao.getCarteira().getId(), usuarioLogado.obter(), true, true);
+        exigirCarteira(transacao, carteiraId);
 
         aplicar(carteira, transacao.getTipo(), transacao.getValor(), -1);
         carteiraRepository.save(carteira);
 
         transacaoRepository.delete(transacao);
+    }
+
+    private Long carteiraIdDaTransacao(Long id) {
+        return transacaoRepository.findCarteiraIdById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Transação não encontrada."));
+    }
+
+    private void exigirCarteira(Transacao transacao, Long carteiraId) {
+        if (!transacao.getCarteira().getId().equals(carteiraId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "A transação foi alterada por outro usuário. Tente novamente.");
+        }
     }
 
     private Transacao obter(Long id) {

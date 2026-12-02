@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -40,6 +41,7 @@ public class Usuario {
 
     @NotBlank(message = "Email obrigatório")
     @Email(message = "Insira um email válido")
+    @Column(unique = true, length = 150)
     private String email;
 
     @NotBlank(message = "Senha obrigatória")
