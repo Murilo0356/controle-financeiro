@@ -549,7 +549,7 @@ function Relatorios() {
                                                 left: 12,
                                                 bottom: 12
                                             }}
-                                            barCategoryGap="25%"
+                                            barCategoryGap="5%"
                                         >
                                             <CartesianGrid
                                                 strokeDasharray="3 3"
