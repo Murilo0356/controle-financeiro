@@ -631,3 +631,244 @@
     padding: 5px 12px;
     font-size: 0.85rem;
 }
+
+.app-cabecalho {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.ao-vivo {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border: 1px solid var(--borda);
+    border-radius: 999px;
+    background-color: var(--superficie);
+    color: var(--texto-mudo);
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ao-vivo-ponto {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--texto-mudo);
+}
+
+.ao-vivo-ligado {
+    border-color: var(--verde-borda);
+    background-color: var(--verde-fundo);
+    color: var(--verde);
+}
+
+.ao-vivo-ligado .ao-vivo-ponto {
+    background-color: var(--verde);
+    animation: tema-pulsar 1.8s ease-in-out infinite;
+}
+
+.avisos {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 1100;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(360px, calc(100vw - 40px));
+}
+
+.aviso {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 14px 14px 16px;
+    border-left: 4px solid var(--azul);
+    border-radius: 12px;
+    background-color: var(--marinho-2);
+    box-shadow: var(--sombra-forte);
+    color: #ffffff;
+    font-family: var(--fonte);
+    font-size: 0.88rem;
+    line-height: 1.4;
+    animation: tema-modal 0.2s ease-out;
+}
+
+.aviso-icone {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--azul-claro);
+}
+
+.aviso-texto {
+    flex: 1;
+}
+
+.aviso .btn-icone {
+    width: 26px;
+    height: 26px;
+    color: var(--texto-mudo);
+}
+
+.aviso .btn-icone:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background-color: var(--azul-fundo);
+    color: var(--azul-escuro);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.cartao-acoes {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.cartao-meta {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--texto-mudo);
+}
+
+.membros-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 0 20px;
+    padding: 0;
+    list-style: none;
+}
+
+.membro-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--borda-suave);
+}
+
+.membro-item:last-child {
+    border-bottom: none;
+}
+
+.membro-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background-color: var(--azul);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.membro-nome {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--marinho);
+}
+
+.membro-item .campo {
+    width: auto;
+    padding: 7px 10px;
+    font-size: 0.85rem;
+}
+
+.convite-linha {
+    display: flex;
+    gap: 10px;
+}
+
+.convite-linha .campo:first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.convite-linha select.campo {
+    width: auto;
+}
+
+@keyframes tema-pulsar {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.35;
+    }
+}
+
+@media (max-width: 768px) {
+    .avisos {
+        right: 12px;
+        bottom: 12px;
+        left: 12px;
+        width: auto;
+    }
+
+    .convite-linha {
+        flex-direction: column;
+    }
+
+    .convite-linha select.campo {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ao-vivo-ligado .ao-vivo-ponto,
+    .aviso {
+        animation: none;
+    }
+}
+
+@media print {
+    .sb-sidebar,
+    .sb-topbar-mobile,
+    .sb-overlay,
+    .avisos,
+    .ao-vivo,
+    .nao-imprimir {
+        display: none !important;
+    }
+
+    .app-layout {
+        display: block;
+        min-height: 0;
+        background: #ffffff;
+    }
+
+    .app-conteudo {
+        padding: 0;
+        gap: 16px;
+    }
+
+    .painel,
+    .rel-card {
+        box-shadow: none;
+        border: 1px solid #dddddd;
+        break-inside: avoid;
+    }
+}

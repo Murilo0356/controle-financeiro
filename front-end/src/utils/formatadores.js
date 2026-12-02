@@ -46,3 +46,10 @@ export function extrairLista(resposta) {
     if (resposta && Array.isArray(resposta.data)) return resposta.data;
     return [];
 }
+
+export function formatarPercentual(valor) {
+    return `${Number(valor || 0).toLocaleString("pt-BR", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1
+    })}%`;
+}

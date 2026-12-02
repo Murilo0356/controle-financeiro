@@ -6,6 +6,7 @@ import {
     FaMoneyBillTransfer,
     FaTags,
     FaWallet,
+    FaChartPie,
     FaUser,
     FaRightFromBracket,
     FaBars,
@@ -20,6 +21,7 @@ const itensMenu = [
     { caminho: "/lancamento", rotulo: "Transações", Icone: FaMoneyBillTransfer },
     { caminho: "/categoria", rotulo: "Categorias", Icone: FaTags },
     { caminho: "/carteira", rotulo: "Carteira", Icone: FaWallet },
+    { caminho: "/relatorios", rotulo: "Relatórios", Icone: FaChartPie },
     { caminho: "/perfil", rotulo: "Meu Perfil", Icone: FaUser }
 ];
 

@@ -4,6 +4,15 @@ export const api = axios.create({
   baseURL: 'http://localhost:8080'
 });
 
+export function encerrarSessao() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('usuarioLogado');
+
+  if (window.location.pathname !== '/login') {
+    window.location.assign('/login');
+  }
+}
+
 const rotasPublicas = ['/usuarios/login', '/usuarios/esqueci-senha', '/usuarios/redefinir-senha'];
 
 api.interceptors.request.use(
@@ -26,12 +35,7 @@ api.interceptors.response.use(
     const ehRotaPublica = rotasPublicas.some((rota) => url.includes(rota));
 
     if (error.response?.status === 401 && !ehRotaPublica) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('usuarioLogado');
-
-      if (window.location.pathname !== '/login') {
-        window.location.assign('/login');
-      }
+      encerrarSessao();
     }
 
     return Promise.reject(error);

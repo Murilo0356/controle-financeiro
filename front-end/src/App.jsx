@@ -10,6 +10,7 @@ import Lancamentos from "./Pages/Lancamentos/Lancamento";
 import RotaProtegida from "./Pages/Componentes/RotaProtegida";
 import Categoria from "./Pages/Categoria/Categoria";
 import Carteira from "./Pages/Carteira/Carteira";
+import Relatorios from "./Pages/Relatorios/Relatorios";
 
 function App() {
   return (
@@ -25,6 +26,7 @@ function App() {
         <Route path="/lancamento" element={<Lancamentos />} />
         <Route path="/categoria" element={<Categoria />} />
         <Route path="/carteira" element={<Carteira />} />
+        <Route path="/relatorios" element={<Relatorios />} />
         <Route path="/perfil" element={<AlterarSenha />} />
         <Route path="/alterar-senha" element={<AlterarSenha />} />
       </Route>

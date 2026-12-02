@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     ResponsiveContainer,
@@ -16,6 +16,7 @@ import LayoutApp from "../Componentes/LayoutApp";
 import Carregando from "../Componentes/Carregando";
 import ItemLancamento from "../Componentes/ItemLancamento";
 import { formatarMoeda } from "../../utils/formatadores";
+import { useAtualizarAoVivo } from "../../contexts/TempoRealContext";
 import { buscarDadosDashboard, buscarUsuarioLogado } from "../../services/dashboardService";
 import "./Dashboard.css";
 
@@ -51,6 +52,14 @@ function Dashboard() {
             });
     }, [navigate]);
 
+    const atualizarSilenciosamente = useCallback(() => {
+        buscarDadosDashboard()
+            .then(setDados)
+            .catch((erro) => console.error("Erro ao atualizar dashboard:", erro));
+    }, []);
+
+    useAtualizarAoVivo(atualizarSilenciosamente);
+
     if (carregando || !dados) {
         return (
             <LayoutApp titulo="Dashboard" descricao="Seu painel financeiro.">
@@ -65,6 +74,10 @@ function Dashboard() {
         month: "long",
         year: "numeric"
     });
+
+    const mostrarOrigem =
+        new Set(lancamentos.map((l) => l.carteiraId)).size > 1 ||
+        lancamentos.some((l) => l.criadoPor && l.criadoPor.id !== usuario?.id);
 
     const primeiroNome = usuario?.nome ? usuario.nome.trim().split(/\s+/)[0] : "Usuário";
 
@@ -153,7 +166,12 @@ function Dashboard() {
                     ) : (
                         <ul className="lancamento-lista">
                             {lancamentos.map((lancamento) => (
-                                <ItemLancamento key={lancamento.id} lancamento={lancamento} />
+                                <ItemLancamento
+                                    key={lancamento.id}
+                                    lancamento={lancamento}
+                                    mostrarOrigem={mostrarOrigem}
+                                    usuarioId={usuario?.id}
+                                />
                             ))}
                         </ul>
                     )}
