@@ -1,7 +1,8 @@
 import axios from 'axios';
+import { API_URL } from '../services/api';
 
 const api = axios.create({
-    baseURL: process.env.REACT_APP_API_BASE_URL || 'http://localhost:8081',
+    baseURL: API_URL,
     headers: {
         'Content-Type': 'application/json',
     },
