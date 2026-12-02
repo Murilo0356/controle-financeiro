@@ -11,28 +11,32 @@ import RotaProtegida from "./Pages/Componentes/RotaProtegida";
 import Categoria from "./Pages/Categoria/Categoria";
 import Carteira from "./Pages/Carteira/Carteira";
 import Relatorios from "./Pages/Relatorios/Relatorios";
+import AvisoOffline from "./Pages/Componentes/AvisoOffline";
 
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/cadastro" element={<Cadastro />} />
-      <Route path="/recuperar-senha" element={<RecuperarSenha />} />
-      <Route path="/redefinir-senha" element={<MudarSenha />} />
+    <>
+      <AvisoOffline />
+      <Routes>
+        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/cadastro" element={<Cadastro />} />
+        <Route path="/recuperar-senha" element={<RecuperarSenha />} />
+        <Route path="/redefinir-senha" element={<MudarSenha />} />
 
-      <Route element={<RotaProtegida />}>
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/lancamento" element={<Lancamentos />} />
-        <Route path="/categoria" element={<Categoria />} />
-        <Route path="/carteira" element={<Carteira />} />
-        <Route path="/relatorios" element={<Relatorios />} />
-        <Route path="/perfil" element={<AlterarSenha />} />
-        <Route path="/alterar-senha" element={<AlterarSenha />} />
-      </Route>
+        <Route element={<RotaProtegida />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/lancamento" element={<Lancamentos />} />
+          <Route path="/categoria" element={<Categoria />} />
+          <Route path="/carteira" element={<Carteira />} />
+          <Route path="/relatorios" element={<Relatorios />} />
+          <Route path="/perfil" element={<AlterarSenha />} />
+          <Route path="/alterar-senha" element={<AlterarSenha />} />
+        </Route>
 
-      <Route path="*" element={<Navigate to="/login" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    </>
   );
 }
 

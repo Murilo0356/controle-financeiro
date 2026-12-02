@@ -36,6 +36,10 @@ api.interceptors.response.use(
     const url = error.config?.url || '';
     const ehRotaPublica = rotasPublicas.some((rota) => url.includes(rota));
 
+    if (!error.response && !axios.isCancel(error)) {
+      window.dispatchEvent(new Event('finsdesk:api-offline'));
+    }
+
     if (error.response?.status === 401 && !ehRotaPublica) {
       encerrarSessao();
     }

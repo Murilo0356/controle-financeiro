@@ -14,3 +14,16 @@ body {
     font-family: Arial, Helvetica, sans-serif;
     background-color: #f2f4f9;
 }
+
+.aviso-offline {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    padding: 0.65rem 1rem;
+    color: #ffffff;
+    background-color: #101a34;
+    font-size: 0.9rem;
+    text-align: center;
+}
