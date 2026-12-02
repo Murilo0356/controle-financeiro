@@ -66,38 +66,87 @@ public class CarteiraMembroService {
         return CarteiraMembroResponse.de(membro);
     }
 
-    @Transactional
-    public CarteiraMembroResponse cadastrar(CarteiraMembroRequest request) {
-        Usuario usuario = usuarioLogado.obter();
+   
+@Transactional
+public CarteiraMembroResponse cadastrar(CarteiraMembroRequest request) {
+    Usuario usuario = usuarioLogado.obter();
 
-        Long carteiraId = IdRef.resolver(request.carteiraId(), request.carteira());
-        Long usuarioId = IdRef.resolver(request.usuarioId(), request.usuario());
+    Long carteiraId = IdRef.resolver(
+            request.carteiraId(),
+            request.carteira()
+    );
 
-        if (carteiraId == null || usuarioId == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Informe a carteira e o usuário.");
-        }
+    Long usuarioId = IdRef.resolver(
+            request.usuarioId(),
+            request.usuario()
+    );
 
-        Carteira carteira = acesso.carregarComoDono(carteiraId, usuario);
-        PapelCarteira papel = validarPapel(request.papel());
+    String email = request.email() == null
+            ? null
+            : request.email().trim();
 
-        Usuario convidado = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
-
-        if (convidado.getId().equals(carteira.getDono().getId())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "O dono já possui acesso total à carteira.");
-        }
-
-        if (carteiraMembroRepository.existsByCarteiraAndUsuario(carteira, convidado)) {
-            throw new ApiException(HttpStatus.CONFLICT, "Este usuário já participa da carteira.");
-        }
-
-        CarteiraMembro membro = new CarteiraMembro();
-        membro.setCarteira(carteira);
-        membro.setUsuario(convidado);
-        membro.setPapel(papel);
-
-        return CarteiraMembroResponse.de(carteiraMembroRepository.save(membro));
+    if (carteiraId == null) {
+        throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "Informe a carteira."
+        );
     }
+
+    if (usuarioId == null && (email == null || email.isBlank())) {
+        throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "Informe o usuário ou o e-mail."
+        );
+    }
+
+    Carteira carteira = acesso.carregarComoDono(carteiraId, usuario);
+
+    PapelCarteira papel = validarPapel(request.papel());
+
+    Usuario convidado;
+
+    if (usuarioId != null) {
+        convidado = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Usuário não encontrado."
+                ));
+    } else {
+        convidado = usuarioRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.NOT_FOUND,
+                        "Não existe um usuário cadastrado com este e-mail."
+                ));
+    }
+
+    if (convidado.getId().equals(carteira.getDono().getId())) {
+        throw new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "O dono já possui acesso total à carteira."
+        );
+    }
+
+    if (carteiraMembroRepository.existsByCarteiraAndUsuario(
+            carteira,
+            convidado
+    )) {
+        throw new ApiException(
+                HttpStatus.CONFLICT,
+                "Este usuário já participa da carteira."
+        );
+    }
+
+    CarteiraMembro membro = new CarteiraMembro();
+
+    membro.setCarteira(carteira);
+    membro.setUsuario(convidado);
+    membro.setPapel(papel);
+
+    return CarteiraMembroResponse.de(
+            carteiraMembroRepository.save(membro)
+    );
+}
+
 
     @Transactional
     public CarteiraMembroResponse atualizar(Long id, CarteiraMembroRequest request) {

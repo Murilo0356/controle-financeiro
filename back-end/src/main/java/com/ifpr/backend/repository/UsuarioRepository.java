@@ -1,3 +1,4 @@
+
 package com.ifpr.backend.repository;
 
 import java.util.Optional;
@@ -9,6 +10,8 @@ import com.ifpr.backend.model.Usuario;
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     Optional<Usuario> findByEmail(String email);
+
+    Optional<Usuario> findByEmailIgnoreCase(String email);
 
     boolean existsByEmail(String email);
 }
