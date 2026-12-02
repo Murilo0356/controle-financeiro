@@ -42,6 +42,10 @@ public class GeminiCliente implements GeradorDeTexto {
             @Value("${gemini.model:gemini-3.5-flash-lite}") String modelo,
             @Value("${gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String urlBase,
             @Value("${gemini.timeout-segundos:30}") long tempoLimiteSegundos) {
+        if (!MODELO_VALIDO.matcher(modelo).matches()) {
+            throw new IllegalStateException("Valor inválido em gemini.model");
+        }
+
         this.mapper = mapper;
         this.chaveApi = chaveApi;
         this.modelo = modelo;
@@ -61,19 +65,18 @@ public class GeminiCliente implements GeradorDeTexto {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "A análise por IA não está configurada neste ambiente.");
         }
 
-        if (!MODELO_VALIDO.matcher(modelo).matches()) {
-            throw new IllegalStateException("Valor inválido em gemini.model");
-        }
-
         try {
             HttpResponse<String> resposta = enviar(corpo(instrucaoDeSistema, pedido, esquema, true));
 
-            if (resposta.statusCode() == 400) {
+            if (resposta.statusCode() == 400 && !chaveInvalida(resposta)) {
                 log.warn("Gemini rejeitou a saída estruturada; tentando novamente com JSON pedido no texto");
                 resposta = enviar(corpo(instrucaoDeSistema, pedido + instrucaoDeFormato(esquema), esquema, false));
             }
 
             return extrairTexto(resposta);
+        } catch (JsonProcessingException e) {
+            log.error("Resposta do Gemini em formato inesperado", e);
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "Não foi possível obter a análise da IA. Tente novamente.");
         } catch (IOException e) {
             log.error("Falha de comunicação com o Gemini", e);
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Serviço de IA indisponível no momento. Tente novamente.");
@@ -81,6 +84,12 @@ public class GeminiCliente implements GeradorDeTexto {
             Thread.currentThread().interrupt();
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Serviço de IA indisponível no momento. Tente novamente.");
         }
+    }
+
+    private boolean chaveInvalida(HttpResponse<String> resposta) {
+        return resposta.statusCode() == 400
+                && resposta.body() != null
+                && resposta.body().contains("API_KEY_INVALID");
     }
 
     private HttpResponse<String> enviar(String json) throws IOException, InterruptedException {
@@ -129,7 +138,7 @@ public class GeminiCliente implements GeradorDeTexto {
                     "O limite de uso da IA foi atingido. Tente novamente em alguns minutos.");
         }
 
-        if (status == 401 || status == 403) {
+        if (status == 401 || status == 403 || chaveInvalida(resposta)) {
             log.error("Gemini recusou a chave de API (status {})", status);
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "A análise por IA não está configurada corretamente.");
         }
