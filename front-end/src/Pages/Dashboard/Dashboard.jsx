@@ -15,6 +15,7 @@ import { FaWallet, FaArrowTrendUp, FaArrowTrendDown } from "react-icons/fa6";
 import LayoutApp from "../Componentes/LayoutApp";
 import Carregando from "../Componentes/Carregando";
 import ItemLancamento from "../Componentes/ItemLancamento";
+import InstalarAplicativo from "../Componentes/InstalarAplicativo";
 import { formatarMoeda } from "../../utils/formatadores";
 import { useAtualizarAoVivo } from "../../contexts/TempoRealContext";
 import { buscarDadosDashboard, buscarUsuarioLogado } from "../../services/dashboardService";
@@ -120,6 +121,8 @@ function Dashboard() {
                     <strong className="dash-card-valor">{formatarMoeda(resumo.totalDespesas)}</strong>
                 </article>
             </section>
+
+            <InstalarAplicativo />
 
             <section className="dash-inferior">
                 <div className="painel">
