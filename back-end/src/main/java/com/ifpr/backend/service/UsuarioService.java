@@ -1,5 +1,7 @@
 package com.ifpr.backend.service;
 
+import java.time.Duration;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -10,6 +12,7 @@ import com.ifpr.backend.dto.UsuarioCadastroRequest;
 import com.ifpr.backend.exception.ApiException;
 import com.ifpr.backend.model.Usuario;
 import com.ifpr.backend.repository.UsuarioRepository;
+import com.ifpr.backend.security.LimitadorDeTaxa;
 import com.ifpr.backend.security.UsuarioLogado;
 
 @Service
@@ -18,6 +21,8 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final UsuarioLogado usuarioLogado;
+    private final LimitadorDeTaxa tentativasPorEmail = new LimitadorDeTaxa(5, Duration.ofMinutes(15));
+    private final LimitadorDeTaxa tentativasPorOrigem = new LimitadorDeTaxa(20, Duration.ofMinutes(15));
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
@@ -77,9 +82,18 @@ public class UsuarioService {
     }
 
     @Transactional(readOnly = true)
-    public Usuario login(String email, String senha) {
-        Usuario usuario = usuarioRepository.findByEmail(email.trim())
-                .orElseThrow(() -> new IllegalArgumentException("E-mail ou senha inválidos."));
+    public Usuario login(String email, String senha, String origem) {
+        String emailNormalizado = email.trim();
+        String origemNormalizada = origem == null || origem.isBlank() ? "desconhecida" : origem;
+
+        if (!tentativasPorEmail.tentar(emailNormalizado.toLowerCase())
+                || !tentativasPorOrigem.tentar(origemNormalizada)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Muitas tentativas de login. Tente novamente mais tarde.");
+        }
+
+        Usuario usuario = usuarioRepository.findByEmail(emailNormalizado)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos."));
 
         if (!passwordEncoder.matches(senha, usuario.getSenhaCriptografada())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos.");

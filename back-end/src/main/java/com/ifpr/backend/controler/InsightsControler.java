@@ -13,6 +13,7 @@ import com.ifpr.backend.ia.InsightsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/relatorios")
@@ -28,7 +29,7 @@ public class InsightsControler {
 
     @PostMapping("/insights")
     @Operation(summary = "Gera análise financeira com IA", description = "Gera ou reaproveita uma análise do período e da carteira informados, utilizando o serviço de IA configurado no backend.")
-    public ResponseEntity<InsightsResponse> gerar(@RequestBody InsightsRequest request) {
+    public ResponseEntity<InsightsResponse> gerar(@Valid @RequestBody InsightsRequest request) {
         return ResponseEntity.ok(insightsService.gerar(request));
     }
 }

@@ -131,14 +131,18 @@ function Dashboard() {
                         </p>
                     ) : (
                         <ResponsiveContainer width="100%" height={330}>
-                            <BarChart data={grafico} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+                            <BarChart
+                                data={grafico}
+                                barCategoryGap="28%"
+                                barGap={6}
+                                margin={{ top: 10, right: 12, left: 0, bottom: 18 }}>
                                 <CartesianGrid strokeDasharray="3 3" stroke="#edf1f7" vertical={false} />
                                 <XAxis dataKey="mes" stroke="#8b95b3" tickLine={false} axisLine={false} />
                                 <YAxis
                                     stroke="#8b95b3"
                                     tickLine={false}
                                     axisLine={false}
-                                    width={56}
+                                    width={82}
                                     tickFormatter={(valor) => `R$ ${formatadorCompacto.format(valor)}`}
                                 />
                                 <Tooltip
@@ -150,9 +154,9 @@ function Dashboard() {
                                         boxShadow: "0 6px 18px rgba(16, 26, 52, 0.12)"
                                     }}
                                 />
-                                <Legend iconType="circle" />
-                                <Bar dataKey="receitas" name="Receitas" fill="#22c55e" radius={[8, 8, 0, 0]} />
-                                <Bar dataKey="despesas" name="Despesas" fill="#ef4444" radius={[8, 8, 0, 0]} />
+                                <Legend iconType="circle" align="center" verticalAlign="bottom" wrapperStyle={{ paddingTop: 8 }} />
+                                <Bar dataKey="receitas" name="Receitas" fill="#22c55e" maxBarSize={34} radius={[8, 8, 0, 0]} />
+                                <Bar dataKey="despesas" name="Despesas" fill="#ef4444" maxBarSize={34} radius={[8, 8, 0, 0]} />
                             </BarChart>
                         </ResponsiveContainer>
                     )}

@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
 
@@ -20,6 +21,7 @@ import com.ifpr.backend.exception.ApiException;
 import com.ifpr.backend.model.Token;
 import com.ifpr.backend.repository.TokenRepository;
 import com.ifpr.backend.repository.UsuarioRepository;
+import com.ifpr.backend.security.LimitadorDeTaxa;
 
 @Service
 public class RecuperacaoSenhaService {
@@ -31,6 +33,9 @@ public class RecuperacaoSenhaService {
     private final TokenRepository tokenRepository;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
+    private final LimitadorDeTaxa solicitacoesPorEmail = new LimitadorDeTaxa(3, Duration.ofMinutes(15));
+    private final LimitadorDeTaxa solicitacoesPorOrigem = new LimitadorDeTaxa(10, Duration.ofMinutes(15));
+    private final LimitadorDeTaxa redefinicoesPorOrigem = new LimitadorDeTaxa(10, Duration.ofMinutes(15));
 
     @Value("${app.reset-token-minutos:30}")
     private long minutosExpiracao;
@@ -47,8 +52,17 @@ public class RecuperacaoSenhaService {
     }
 
     @Transactional
-    public void solicitar(String email) {
-        usuarioRepository.findByEmail(email.trim()).ifPresent(usuario -> {
+    public void solicitar(String email, String origem) {
+        String emailNormalizado = email.trim();
+        String origemNormalizada = origem == null || origem.isBlank() ? "desconhecida" : origem;
+
+        if (!solicitacoesPorEmail.tentar(emailNormalizado.toLowerCase())
+                || !solicitacoesPorOrigem.tentar(origemNormalizada)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Muitas solicitações de recuperação. Tente novamente mais tarde.");
+        }
+
+        usuarioRepository.findByEmail(emailNormalizado).ifPresent(usuario -> {
             tokenRepository.findByUsuarioAndUtilizadoFalse(usuario).forEach(antigo -> antigo.setUtilizado(true));
 
             String tokenPuro = gerarTokenAleatorio();
@@ -69,7 +83,13 @@ public class RecuperacaoSenhaService {
     }
 
     @Transactional
-    public void redefinir(String tokenPuro, String novaSenha) {
+    public void redefinir(String tokenPuro, String novaSenha, String origem) {
+        String origemNormalizada = origem == null || origem.isBlank() ? "desconhecida" : origem;
+        if (!redefinicoesPorOrigem.tentar(origemNormalizada)) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Muitas tentativas de redefinição. Tente novamente mais tarde.");
+        }
+
         Token token = tokenRepository.findByToken(gerarHash(tokenPuro.trim()))
                 .orElseThrow(this::tokenInvalido);
 

@@ -1,2 +1,8 @@
 
 node_modules/
+
+# Configurações locais e segredos
+.env
+.env.*
+!.env.example
+**/application-secrets.properties

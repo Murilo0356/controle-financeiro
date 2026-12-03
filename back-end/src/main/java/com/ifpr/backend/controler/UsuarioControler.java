@@ -6,6 +6,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import com.ifpr.backend.dto.AlterarSenhaRequest;
 import com.ifpr.backend.dto.LoginRequest;
 import com.ifpr.backend.dto.UsuarioAtualizarRequest;
@@ -39,8 +41,9 @@ public class UsuarioControler {
 
     @PostMapping("/login")
     @Operation(summary = "Realiza login", description = "Autentica o usuário e retorna o token JWT e seus dados públicos.")
-    public ResponseEntity<Map<String, Object>> login(@Valid @RequestBody LoginRequest request) {
-        Usuario usuario = usuarioService.login(request.email(), request.senha());
+    public ResponseEntity<Map<String, Object>> login(
+            @Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        Usuario usuario = usuarioService.login(request.email(), request.senha(), httpRequest.getRemoteAddr());
         String token = tokenService.gerarTokenJwt(usuario.getId());
 
         return ResponseEntity.ok(Map.of(
