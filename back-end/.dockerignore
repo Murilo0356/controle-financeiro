@@ -1,0 +1,13 @@
+.git
+.gitignore
+.idea
+.vscode
+*.iml
+*.log
+*.env
+.env
+target
+build
+out
+application-secrets.properties
+**/application-secrets.properties

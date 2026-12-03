@@ -426,13 +426,50 @@ BUILD SUCCESS
 
 ## Deploy
 
-O deploy público ainda não foi realizado nesta etapa. Os endereços abaixo serão preenchidos após a implantação:
+O frontend está preparado para ser hospedado na Vercel. O backend foi preparado para execução em Docker no Render, usando o MySQL externo já criado no Clever Cloud. O deploy do backend ainda não foi realizado nesta etapa.
 
-- Frontend público: **a definir após o deploy**.
+### Backend no Render
+
+Configuração prevista:
+
+- Nome: `findesk-backend`.
+- Linguagem: Docker.
+- Branch: `main`.
+- Região: Ohio (US East).
+- Root Directory: `back-end`.
+- Dockerfile Path: `./Dockerfile`.
+- Plano: Free.
+
+O Dockerfile usa build em múltiplos estágios com Java 17 e gera o JAR executável do Spring Boot. A porta é lida pela propriedade `server.port=${PORT:8080}` e o processo escuta em `0.0.0.0`, conforme necessário para o Render.
+
+Configure no Render as variáveis abaixo, sempre usando os valores reais apenas no painel privado do serviço:
+
+| Variável | Obrigatória | Exemplo fictício |
+|---|---:|---|
+| `SPRING_DATASOURCE_URL` | Sim | `jdbc:mysql://mysql.clever-cloud.example:3306/financeiro?useSSL=true&requireSSL=true` |
+| `SPRING_DATASOURCE_USERNAME` | Sim | `usuario_mysql` |
+| `SPRING_DATASOURCE_PASSWORD` | Sim | `senha_mysql_local` |
+| `JWT_SECRET` | Sim | `segredo-com-mais-de-32-caracteres` |
+| `JWT_EXPIRATION` | Não | `86400000` |
+| `APP_CORS_ALLOWED_ORIGINS` | Sim | `https://findesk-zeta.vercel.app` |
+| `PORT` | Não | fornecida automaticamente pelo Render |
+| `GEMINI_API_KEY` | Para insights | `chave_gemini_ficticia` |
+| `GEMINI_MODEL` | Não | `gemini-3.5-flash-lite` |
+| `SPRING_MAIL_HOST` | Para recuperação por e-mail | `smtp.example.test` |
+| `SPRING_MAIL_PORT` | Para recuperação por e-mail | `587` |
+| `SPRING_MAIL_USERNAME` | Para recuperação por e-mail | `usuario_smtp` |
+| `SPRING_MAIL_PASSWORD` | Para recuperação por e-mail | `senha_smtp_local` |
+| `APP_FRONTEND_URL` | Para links de recuperação | `https://findesk-zeta.vercel.app` |
+
+As variáveis `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE`, `SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE`, `SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT` e `SPRING_DATASOURCE_HIKARI_MAX_LIFETIME` são opcionais; os defaults foram limitados para o ambiente gratuito. A URL JDBC deve seguir os parâmetros de conexão segura fornecidos pelo Clever Cloud.
+
+O backend público será definido após a criação do serviço. Depois do deploy, atualize `VITE_API_URL` na Vercel com a URL pública do backend e inclua essa origem, quando necessário, em `APP_CORS_ALLOWED_ORIGINS`.
+
+- Frontend público: `https://findesk-zeta.vercel.app`.
 - Backend público: **a definir após o deploy**.
 - Swagger em produção: **a definir após o deploy**.
 
-Nenhum serviço de hospedagem foi configurado neste incremento.
+O deploy não é executado automaticamente por esta documentação.
 
 ## Limitações e observações
 

@@ -1,6 +1,7 @@
 package com.ifpr.backend.service;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
@@ -8,7 +9,7 @@ import org.springframework.stereotype.Service;
 @Service
 public class EmailService {
 
-    private final JavaMailSender mailSender;
+    private final ObjectProvider<JavaMailSender> mailSenderProvider;
 
     @Value("${app.frontend-url:http://localhost:5173}")
     private String urlFrontend;
@@ -19,11 +20,16 @@ public class EmailService {
     @Value("${app.reset-token-minutos:30}")
     private long minutosExpiracao;
 
-    public EmailService(JavaMailSender mailSender) {
-        this.mailSender = mailSender;
+    public EmailService(ObjectProvider<JavaMailSender> mailSenderProvider) {
+        this.mailSenderProvider = mailSenderProvider;
     }
 
     public void enviarEmailRecuperacao(String para, String token) {
+        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
+        if (mailSender == null) {
+            throw new IllegalStateException("Envio de e-mail não configurado.");
+        }
+
         String urlRedefinicao = urlFrontend + caminhoRedefinicao + "?token=" + token;
 
         SimpleMailMessage message = new SimpleMailMessage();
