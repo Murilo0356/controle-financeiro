@@ -44,6 +44,7 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, ex) -> escreverErro(res, 403, "Acesso negado.")))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/usuarios/login", "/usuarios").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/auth/forgot-password", "/auth/reset-password",

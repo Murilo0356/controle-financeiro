@@ -13,7 +13,11 @@ import com.ifpr.backend.service.RecuperacaoSenhaService;
 
 import jakarta.validation.Valid;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @RestController
+@Tag(name = "Autenticação", description = "Recuperação e redefinição de senha.")
 public class AuthControler {
 
     private final RecuperacaoSenhaService recuperacaoSenhaService;
@@ -23,6 +27,7 @@ public class AuthControler {
     }
 
     @PostMapping({"/auth/forgot-password", "/usuarios/esqueci-senha"})
+    @Operation(summary = "Solicita recuperação de senha", description = "Envia instruções quando o e-mail está cadastrado. As duas rotas são equivalentes.")
     public ResponseEntity<Map<String, String>> esqueciSenha(@Valid @RequestBody EsqueciSenhaRequest request) {
         recuperacaoSenhaService.solicitar(request.email());
 
@@ -31,6 +36,7 @@ public class AuthControler {
     }
 
     @PostMapping({"/auth/reset-password", "/usuarios/redefinir-senha"})
+    @Operation(summary = "Redefine a senha", description = "Redefine a senha usando o token de recuperação. As duas rotas são equivalentes.")
     public ResponseEntity<Map<String, String>> redefinirSenha(@Valid @RequestBody RedefinirSenhaRequest request) {
         recuperacaoSenhaService.redefinir(request.token(), request.novaSenha());
 
